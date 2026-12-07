@@ -7,7 +7,9 @@ services:
     runtime: ruby
     rootDir: backend
     region: singapore
-    plan: free
+    # issue 8-6 で Starter に変更（2026-12-01。同じワークスペースの別のサービスと無料の 750 時間を共有しているため）。
+    # このサービスは Blueprint で作っていないので、この値はダッシュボードには反映されない（設定の正として合わせている）
+    plan: starter
     buildCommand: "./bin/render-build.sh"
     startCommand: "bundle exec puma -C config/puma.rb"
     healthCheckPath: /up

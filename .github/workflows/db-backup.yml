@@ -11,8 +11,8 @@ name: DB backup
 # - 公開リポジトリでは、60 日間コミットが無いと schedule のワークフローが無効化される
 on:
   schedule:
-    # 03:00 JST（毎晩の再起動 04:00 の前）
-    - cron: "0 18 * * *"
+    # 23:17 JST（毎晩の再起動 00:17 の前）。GitHub の schedule は大きく遅れる（2026-12-01〜07 の実測で 1〜20 時間。7 日で 6 回しか動かなかった日もある）。遅れても日本の昼間にかかりにくいよう、予定を日本時間の深夜に前倒しし、混み合う毎時 0 分を避けている
+    - cron: "17 14 * * *"
   workflow_dispatch:
 
 permissions: {}
@@ -44,7 +44,7 @@ jobs:
         env:
           BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
         run: |
-          # 日付は JST（03:00 JST の実行に、UTC だと前日の日付が付く）
+          # 日付は JST（UTC で付けると、日本時間の早い時刻の実行に前日の日付が付く）
           name="kotoe-$(TZ=Asia/Tokyo date +%Y%m%d).dump.gpg"
           printf '%s' "$BACKUP_PASSPHRASE" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 \
             --symmetric --cipher-algo AES256 -o "$name" kotoe.dump

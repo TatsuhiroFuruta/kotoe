@@ -54,6 +54,10 @@
 | B に戻す | Neon に戻し、GAS を時間帯で絞る | Neon に戻し、**Instance Type を Free に戻し**、別のサービスと合わせて 23 h/日 以内になるよう GAS の時間帯を決める |
 | `render.yaml` の `plan: free` | ― | **切り替えの後の PR 2 で `starter` に直す**（このサービスは Blueprint で作っていないので `render.yaml` は反映されない（`docs/deployment.md` の 4-2 の記録）が、万一反映されると切り替え前に Starter になり、Neon のまま眠らなくなるため、後に回す）（Claude の判断） |
 
+## 結果（2026-12-08）
+
+① DB の切り替え 2026-11-26、② Starter への変更 2026-12-01。1 週間の実測は B に戻る条件に当たらず、Supabase ＋ Render Starter を続ける。実測の数字は `docs/README.md`「8-6 の切り替え後の実測」。GitHub の schedule の遅れ（1〜20 時間）を受けて、再起動とバックアップの予定を深夜に前倒しした（00:17・23:17 JST）
+
 ## なぜやるか
 
 Render の無料 Web は 15 分アイドルで眠り、次に開いた人が約 1 分待たされる。これを消したい。

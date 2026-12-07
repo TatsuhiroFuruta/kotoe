@@ -230,8 +230,8 @@ Render（Starter・眠らない。2026-11-26 に無料から変更）
                      ▼
                Puma + Solid Queue ──Session pooler(5432)──▶ Supabase（Singapore、Pool Size 30）
                      ▲
-GitHub Actions（04:00 JST）── /api/health を記録 → Deploy Hook で再デプロイ（メモリのリセット）
-GitHub Actions（03:00 JST）── Session pooler で pg_dump → gpg で暗号化 → artifact（7 日）
+GitHub Actions（00:17 JST。実際は数時間遅れる）── /api/health を記録 → Deploy Hook で再デプロイ（メモリのリセット）
+GitHub Actions（23:17 JST。同上）── Session pooler で pg_dump → gpg で暗号化 → artifact（7 日）
 Neon ──（何もしない。B に戻すときの受け皿として残す）
 ```
 
@@ -251,7 +251,7 @@ Neon ──（何もしない。B に戻すときの受け皿として残す）
 | 本番の見込み（scheduler を足す） | 約 5〜11 本 | 約 10〜22 本 |
 | 接続プールの上限（5 プロセス × `RAILS_MAX_THREADS`+2 = 5） | 25 本 | 50 本 |
 
-30 は**見込みに合わせた値で、上限には足りない**。04:00 の再デプロイでは古い方はほぼ待機中なので受け入れた。ただし Render は main を追っているので、**`backend/` を変えるマージでは時刻を問わず再デプロイされる**（`render.yaml` の `rootDir: backend`。それ以外だけを変えるマージで再デプロイされないかは未確認）。生成が走っている時間帯のマージでは、あふれうる（マージは空いている時間に行うのが無難）。ビルドの `db:migrate` は新しいインスタンスが起動する前に終わるので、重なるのは古い方とだけ。Pool Size はロール・DB・モードの組ごとに数えられる（<https://supabase.com/docs/guides/troubleshooting/supavisor-faq-YyP5tI>）ので、バックアップ（`kotoe_backup`）は別枠の見込み（未計測）。ただし、どのロールの分も DB 本体の `max_connections` 60 を分け合い、Supabase 自身の機能（認証など）もそこから使う。手動の `psql` を `postgres` でつなぐと 1 本使う。
+30 は**見込みに合わせた値で、上限には足りない**。深夜の再デプロイでは古い方はほぼ待機中なので受け入れた。ただし Render は main を追っているので、**`backend/` を変えるマージでは時刻を問わず再デプロイされる**（`render.yaml` の `rootDir: backend`。それ以外だけを変えるマージで再デプロイされないかは未確認）。生成が走っている時間帯のマージでは、あふれうる（マージは空いている時間に行うのが無難）。ビルドの `db:migrate` は新しいインスタンスが起動する前に終わるので、重なるのは古い方とだけ。Pool Size はロール・DB・モードの組ごとに数えられる（<https://supabase.com/docs/guides/troubleshooting/supavisor-faq-YyP5tI>）ので、バックアップ（`kotoe_backup`）は別枠の見込み（未計測）。ただし、どのロールの分も DB 本体の `max_connections` 60 を分け合い、Supabase 自身の機能（認証など）もそこから使う。手動の `psql` を `postgres` でつなぐと 1 本使う。
 
 **あふれたときの見え方は確かめていない。** Render のヘルスチェック（`/up`）は DB に触れないので、ヘルスチェックの成否では見分けられない。再デプロイの後に DB の接続に関わるエラーや、新しいインスタンスの起動の失敗が出たら、まず Pool Size を疑う。対処は Pool Size を上げる（`max_connections` 60 のうち、Supabase 自身の機能の分を残す）。`RAILS_MAX_THREADS` は下げない（接続プールは `RAILS_MAX_THREADS`+2 で、Solid Queue のワーカーは `config/queue.yml` の `threads: 3` にポーリングとハートビートを足した 5 本が要る。`backend/config/database.yml` のコメント）。
 
@@ -296,7 +296,7 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON SEQUENCES TO kotoe_bac
 移行で Kotoe のテーブルを作り直したら、上の `GRANT SELECT ON ALL ...` の 2 行を流し直す
 （`ALTER DEFAULT PRIVILEGES` が効くのは `postgres` が作ったものだけなので、念のため）。
 
-### Neon から Supabase への移行（2026-xx-xx 実施）
+### Neon から Supabase への移行（2026-11-26 実施）
 
 **切り替え当日より前に、予行演習として手順 4〜7 を一度通す**（Neon はそのまま使いながら Supabase に流し、件数を比べる。当日は手順 5 でまた空にする）。
 Supabase への流し込みは、8-6 の実装時に開発の DB のダンプで確かめた（スーパーユーザーではない `postgres` で `--exit-on-error` が exit 0、20 テーブルとシーケンスの件数が一致、その後 `kotoe_backup` のバックアップも通った）。**予行演習（2026-11-23）：本番の Neon のダンプで手順 4〜7 を通した。** Neon は **PostgreSQL 18.7**、Supabase は 17.12。
@@ -383,18 +383,20 @@ Supabase への流し込みは、8-6 の実装時に開発の DB のダンプで
 
 ここまでで ① は終わり。Render は無料のままで、今までどおり 15 分アイドルで眠る。
 
-### Render を Starter にする（② ）
+### Render を Starter にする（②、2026-12-01 実施）
+
+実施の記録：Starter（`0.5c-512mb`、0.5 CPU・512 MB）は**月 $7 の日割り**（12/1〜7 の約 6 日で $1.35 と表示）。Deploy Hook から新しいインスタンスの起動まで約 40 秒。25 分アクセスしなくても `/up` が 0.4 秒で返った。インスタンスの名前から `-hibernate-` が消えた。
 
 **① の後に行う。① より先にはしない**（Neon のまま眠らなくなると、Solid Queue のポーリングで Neon の無料枠 100 CU-h を約 16 日で使い切る）。
 目安は 11/30〜12/1 ごろ、遅くとも 12 月の初め（12 月は別のサービスだけで約 744 h なので、Kotoe が無料のまま 12 月に約 6 h 以上起きると月末に 750 h を超える。訪問で起きるたびに最低 15 分は起きているので、1 日 1〜2 回の訪問でも数日で 6 h に近づく。Starter に変えた後も、12 月のうち無料だった時間は数えられる）。
 
-1. 事前に（ユーザー）：Render の Billing でカードを登録し、**月の上限額（spend limit）を設定**する（Render のビルドの説明に「monthly spend limit」に達したら追加のビルドを止める、とある：<https://render.com/docs/build-pipeline>。帯域の超過にも効くかは未確認なので、Billing の画面で確かめる）。Starter の月額と、日割りかどうかを確かめる
+1. 事前に（ユーザー）：Render の Billing でカードを登録し、**ビルド時間の上限額（spend limit）を設定**する。場所は Workspace の **Settings → Build Pipeline → Set spend limit**。**この上限額はビルド時間（pipeline minutes）の追加購入にだけ効き、Starter の料金（compute）や帯域には効かない**（<https://render.com/docs/build-pipeline>）。Kotoe は **$5** にした（500 分を超えても 1,000 分までは追加で買い、毎晩の再起動とデプロイを止めない）。Starter の月額を確かめる
 2. Render の `kotoe-api` → **Settings → Instance Type** で **Starter** を選んで保存する（再デプロイが走る。利用の少ない時間に）
 3. 確かめる：Events にデプロイの成功が出る、`/api/health` が 200、`memory` の `limit_mb` などが今までどおり読める
 4. **手順 2 の再デプロイのビルドにかかった時間を、Render の Events で記録する**（Hobby のビルド枠は月 500 分。毎晩なら 30 回分）。そのうえで **GitHub の変数 `KOTOE_RENDER_PLAN=starter` を設定し、`Nightly restart` を手動実行する**。ログに `memory=` の行が出て、Render の Events に再デプロイが出ること（この手動実行で再デプロイがもう 1 回走る。ビルドが 1 回分増え、その間の生成は途中で止まりうるので、利用の少ない時間に）
 5. **20 分以上アクセスせずに置いてから** `/up` を叩き、数百ミリ秒で返る（眠らなくなった）ことを確かめる
 6. 翌月の Billing で、Kotoe の Free instance hours が増えていないこと（別のサービスの分だけになっていること）を確かめる
-7. 切り替えの後の PR 2 で `render.yaml` の `plan: free` を `starter` に直す（このサービスは Blueprint で作っていないので `render.yaml` は反映されないが、設定の正として合わせる）
+7. PR 2 で `render.yaml` を `plan: starter` に直した（このサービスは Blueprint で作っていないので `render.yaml` は反映されないが、設定の正として合わせる）
 
 ### キープアライブ（GAS）— 使わない（B に戻すとき用）
 
@@ -419,11 +421,12 @@ Supabase への流し込みは、8-6 の実装時に開発の DB のダンプで
 
 ### 毎晩の再起動とバックアップ
 
-- **再起動**（`.github/workflows/nightly-restart.yml`、04:00 JST）：Render のメモリ（anon）のリセットのため。Supabase のためではない。
+- **再起動**（`.github/workflows/nightly-restart.yml`、00:17 JST の予定）：Render のメモリ（anon）のリセットのため。Supabase のためではない。
   Render が眠らなくなると（Starter）、15 分アイドルで眠ることによる自然なリセットが無くなる。
   ログの `memory=` の行が、その日の再起動直前の値（**anon が 470 MB を超えたら B に戻す**）。
-  ビルド枠（月 500 分）に収まらなければ、cron を `0 19 */2 * *`（2 日に 1 回）にする。Render API の restart は使わない
-- **バックアップ**（`.github/workflows/db-backup.yml`、03:00 JST）：`kotoe_backup` で `pg_dump` → `users` が 1 行以上入っていることを確認（0 行なら失敗）→
+  ビルド枠（月 500 分）に収まらなければ、cron を `17 15 */2 * *`（2 日に 1 回）にする。Render API の restart は使わない
+- **GitHub の schedule の遅れ**：2026-12-01〜07 の実測で、予定から **1〜20 時間**遅れて動いた（再起動は 7 日で 6 回）。予定を深夜に前倒しし、毎時 0 分を避けているが、大きく遅れた日は昼〜夜に再デプロイが走る（1 回 約 40 秒）。公開前に、時間帯の外なら実行しない・予備の実行を足す・GAS から叩く、などを検討する（`docs/issues_backlog.md` 8-6）
+- **バックアップ**（`.github/workflows/db-backup.yml`、23:17 JST の予定）：`kotoe_backup` で `pg_dump` → `users` が 1 行以上入っていることを確認（0 行なら失敗）→
   `gpg` で暗号化 → artifact（7 日）。**公開リポジトリの artifact はログインした誰でも取れるので、平文では置かない**。
   毎日 DB に触れるので、Supabase の「7 日間無活動で一時停止」の保険も兼ねる
 
@@ -438,7 +441,7 @@ Supabase への流し込みは、8-6 の実装時に開発の DB のダンプで
 | Neon | **プールしない**接続文字列（ホストに `-pooler` が無いもの。プール接続は設定が持ち越される） | **プール接続**（`-pooler` 付き）。あわせて「B に戻す」の手順 5〜8 を行う（**Instance Type を Free に戻す**ことを含む。Starter のまま Neon に戻すと、眠らずに Neon の無料枠を約 16 日で使い切る） |
 | 新しい Supabase プロジェクト | そのプロジェクトの Session pooler | 同じ Session pooler。**`kotoe_backup` を作り直し**（上の「バックアップ用の読み取り専用ロール」の SQL を全部）、Secret `SUPABASE_BACKUP_URL` を新しいプロジェクトのものに替える |
 
-1. **アプリとワークフローを止める**：Render の `kotoe-api` を Suspend し、GitHub の変数 `KOTOE_DB` を消す（復元の最中に、03:00 のバックアップや 04:00 の再デプロイが走らないようにするため）。
+1. **アプリとワークフローを止める**：Render の `kotoe-api` を Suspend し、GitHub の変数 `KOTOE_DB` を消す（復元の最中に、バックアップや再デプロイが走らないようにするため）。
    **Neon に戻すときは、ここで Neon のブランチを切る**（例：`before-restore-<日付>`。手順 7 の `DROP TABLE` で Neon に残してある移行前のデータを消すので、その前に残す）
 2. **置き場を用意する**：`mkdir -p ~/kotoe-migration && chmod 700 ~/kotoe-migration`（すでにあっても 700 にする）。以下はこのフォルダで行う
 3. Actions → `DB backup` の実行 → artifact（`kotoe-db-<run_id>.zip`。`run_id` は実行の画面の URL にある長い番号で、一覧の #番号とは違う）をダウンロードし、展開して中の `kotoe-<日付>.dump.gpg` を `~/kotoe-migration` に移す
@@ -487,6 +490,7 @@ Supabase への流し込みは上の移行の注記のとおり、開発の DB �
 | 毎晩の再起動が動いているか | Actions の `Nightly restart` | 週 1 回 | （戻る条件ではない）Starter なのに **skipped が続いていたら** `KOTOE_RENDER_PLAN=starter` の設定漏れ。skipped は失敗の通知が来ないので、目で見る |
 | 取り残された生成 | `select id, updated_at from attempts where status = 'generating' and updated_at < now() - interval '10 minutes'` | 週 1 回 | （戻る条件ではない）毎晩の再デプロイで生成が途中で止まると残りうる。見つけたら `failed` にする |
 | 一時停止 | Supabase のダッシュボード・サイトの表示 | 起きたら気づく | 1 回でも起きる |
+| Supabase のログ | Logs の Errors | 気づいたら | （戻る条件ではない）`schema "pg_pgrst_no_exposed_schemas" does not exist` は**問題ない**。Data API を無効にしたため、Supabase が裏で動かしている PostgREST が出すもの（<https://supabase.com/docs/guides/troubleshooting/schema-pg_pgrst_no_exposed_schemas-does-not-exist>）。止めたいときは SQL Editor で `notify pgrst;` |
 | Render の請求・稼働時間・ビルド時間 | Render の Billing | 月 1 回 | （戻る条件ではない）Kotoe は Starter の定額だけで、ビルド時間（500 分）・帯域の超過が 0 か。Free instance hours は別のサービスの分だけで 750h 未満か |
 
 ### B（Neon・時間帯を絞る）に戻す
