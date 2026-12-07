@@ -251,7 +251,7 @@ Neon ──（何もしない。B に戻すときの受け皿として残す）
 | 本番の見込み（scheduler を足す） | 約 5〜11 本 | 約 10〜22 本 |
 | 接続プールの上限（5 プロセス × `RAILS_MAX_THREADS`+2 = 5） | 25 本 | 50 本 |
 
-30 は**見込みに合わせた値で、上限には足りない**。深夜の再デプロイでは古い方はほぼ待機中なので受け入れた。ただし Render は main を追っているので、**`backend/` を変えるマージでは時刻を問わず再デプロイされる**（`render.yaml` の `rootDir: backend`。それ以外だけを変えるマージで再デプロイされないかは未確認）。生成が走っている時間帯のマージでは、あふれうる（マージは空いている時間に行うのが無難）。ビルドの `db:migrate` は新しいインスタンスが起動する前に終わるので、重なるのは古い方とだけ。Pool Size はロール・DB・モードの組ごとに数えられる（<https://supabase.com/docs/guides/troubleshooting/supavisor-faq-YyP5tI>）ので、バックアップ（`kotoe_backup`）は別枠の見込み（未計測）。ただし、どのロールの分も DB 本体の `max_connections` 60 を分け合い、Supabase 自身の機能（認証など）もそこから使う。手動の `psql` を `postgres` でつなぐと 1 本使う。
+30 は**見込みに合わせた値で、上限には足りない**。毎晩の再デプロイは深夜に予定しているが、**GitHub の schedule が 1〜20 時間遅れて昼間に走る日がある**ので、マージと同じく、利用の多い時間に走ればあふれうる（下の「あふれたときの見え方」と対処）。ただし Render は main を追っているので、**`backend/` を変えるマージでは時刻を問わず再デプロイされる**（`render.yaml` の `rootDir: backend`。それ以外だけを変えるマージで再デプロイされないかは未確認）。生成が走っている時間帯のマージでは、あふれうる（マージは空いている時間に行うのが無難）。ビルドの `db:migrate` は新しいインスタンスが起動する前に終わるので、重なるのは古い方とだけ。Pool Size はロール・DB・モードの組ごとに数えられる（<https://supabase.com/docs/guides/troubleshooting/supavisor-faq-YyP5tI>）ので、バックアップ（`kotoe_backup`）は別枠の見込み（未計測）。ただし、どのロールの分も DB 本体の `max_connections` 60 を分け合い、Supabase 自身の機能（認証など）もそこから使う。手動の `psql` を `postgres` でつなぐと 1 本使う。
 
 **あふれたときの見え方は確かめていない。** Render のヘルスチェック（`/up`）は DB に触れないので、ヘルスチェックの成否では見分けられない。再デプロイの後に DB の接続に関わるエラーや、新しいインスタンスの起動の失敗が出たら、まず Pool Size を疑う。対処は Pool Size を上げる（`max_connections` 60 のうち、Supabase 自身の機能の分を残す）。`RAILS_MAX_THREADS` は下げない（接続プールは `RAILS_MAX_THREADS`+2 で、Solid Queue のワーカーは `config/queue.yml` の `threads: 3` にポーリングとハートビートを足した 5 本が要る。`backend/config/database.yml` のコメント）。
 
@@ -390,7 +390,7 @@ Supabase への流し込みは、8-6 の実装時に開発の DB のダンプで
 **① の後に行う。① より先にはしない**（Neon のまま眠らなくなると、Solid Queue のポーリングで Neon の無料枠 100 CU-h を約 16 日で使い切る）。
 目安は 11/30〜12/1 ごろ、遅くとも 12 月の初め（12 月は別のサービスだけで約 744 h なので、Kotoe が無料のまま 12 月に約 6 h 以上起きると月末に 750 h を超える。訪問で起きるたびに最低 15 分は起きているので、1 日 1〜2 回の訪問でも数日で 6 h に近づく。Starter に変えた後も、12 月のうち無料だった時間は数えられる）。
 
-1. 事前に（ユーザー）：Render の Billing でカードを登録し、**ビルド時間の上限額（spend limit）を設定**する。場所は Workspace の **Settings → Build Pipeline → Set spend limit**。**この上限額はビルド時間（pipeline minutes）の追加購入にだけ効き、Starter の料金（compute）や帯域には効かない**（<https://render.com/docs/build-pipeline>）。Kotoe は **$5** にした（500 分を超えても 1,000 分までは追加で買い、毎晩の再起動とデプロイを止めない）。Starter の月額を確かめる
+1. 事前に（ユーザー）：Render の Billing でカードを登録し、**ビルド時間の上限額（spend limit）を設定**する。場所は Workspace の **Settings → Build Pipeline → Set spend limit**。**この上限額はビルド時間（pipeline minutes）の追加購入にだけ効き、Starter の料金（compute）や帯域には効かない**（<https://render.com/docs/build-pipeline>）。Kotoe は **$5** にした（追加分は 1,000 分ごとに $5 なので、無料の 500 分を超えても 1 ブロック（合計 1,500 分）までは買い、毎晩の再起動とデプロイを止めない）。Starter の月額を確かめる
 2. Render の `kotoe-api` → **Settings → Instance Type** で **Starter** を選んで保存する（再デプロイが走る。利用の少ない時間に）
 3. 確かめる：Events にデプロイの成功が出る、`/api/health` が 200、`memory` の `limit_mb` などが今までどおり読める
 4. **手順 2 の再デプロイのビルドにかかった時間を、Render の Events で記録する**（Hobby のビルド枠は月 500 分。毎晩なら 30 回分）。そのうえで **GitHub の変数 `KOTOE_RENDER_PLAN=starter` を設定し、`Nightly restart` を手動実行する**。ログに `memory=` の行が出て、Render の Events に再デプロイが出ること（この手動実行で再デプロイがもう 1 回走る。ビルドが 1 回分増え、その間の生成は途中で止まりうるので、利用の少ない時間に）
@@ -424,8 +424,8 @@ Supabase への流し込みは、8-6 の実装時に開発の DB のダンプで
 - **再起動**（`.github/workflows/nightly-restart.yml`、00:17 JST の予定）：Render のメモリ（anon）のリセットのため。Supabase のためではない。
   Render が眠らなくなると（Starter）、15 分アイドルで眠ることによる自然なリセットが無くなる。
   ログの `memory=` の行が、その日の再起動直前の値（**anon が 470 MB を超えたら B に戻す**）。
-  ビルド枠（月 500 分）に収まらなければ、cron を `17 15 */2 * *`（2 日に 1 回）にする。Render API の restart は使わない
-- **GitHub の schedule の遅れ**：2026-12-01〜07 の実測で、予定から **1〜20 時間**遅れて動いた（再起動は 7 日で 6 回）。予定を深夜に前倒しし、毎時 0 分を避けているが、大きく遅れた日は昼〜夜に再デプロイが走る（1 回 約 40 秒）。公開前に、時間帯の外なら実行しない・予備の実行を足す・GAS から叩く、などを検討する（`docs/issues_backlog.md` 8-6）
+  ビルド枠（月 500 分）に収まらなければ、cron を `17 15 */2 * *`（2 日に 1 回）にする。ただしこの書き方は日付で数えるので月末と月初で続けて動き、schedule の遅れも重なると、間が最大 3 日ほど空きうる（24〜31 時間より先のメモリは測っていない）。Render API の restart は使わない
+- **GitHub の schedule の遅れ**：2026-12-01〜07 の実測で、予定から **1〜20 時間**遅れて動いた（7 日間で再起動もバックアップも 6 回ずつで、1 回分は動かなかった）。再起動とバックアップの 1 時間差は予定の上だけで、遅れ方によっては順番が入れ替わったり重なったりする（重なると、再デプロイの `db:migrate` がダンプの終わりを待つことがある）。予定を深夜に前倒しし、毎時 0 分を避けているが、大きく遅れた日は昼〜夜に再デプロイが走る（1 回 約 40 秒）。公開前に、時間帯の外なら実行しない・予備の実行を足す・GAS から叩く、などを検討する（`docs/issues_backlog.md` 8-6）
 - **バックアップ**（`.github/workflows/db-backup.yml`、23:17 JST の予定）：`kotoe_backup` で `pg_dump` → `users` が 1 行以上入っていることを確認（0 行なら失敗）→
   `gpg` で暗号化 → artifact（7 日）。**公開リポジトリの artifact はログインした誰でも取れるので、平文では置かない**。
   毎日 DB に触れるので、Supabase の「7 日間無活動で一時停止」の保険も兼ねる
@@ -509,7 +509,7 @@ Supabase への流し込みは上の移行の注記のとおり、開発の DB �
      UrlFetchApp.fetch("https://kotoe-api.onrender.com/up", { muteHttpExceptions: true });
    }
    ```
-8. `docs/README.md` の「無料枠の制約」と CLAUDE.md の技術スタックを Neon に戻す
+8. `docs/README.md` の「無料枠の制約」と CLAUDE.md の技術スタックを Neon に戻し、`render.yaml` を `plan: free` に戻す
 
 ### 利用時間帯を見る
 
