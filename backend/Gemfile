@@ -21,8 +21,8 @@ gem "bootsnap", require: false
 # Add HTTP asset caching/compression and X-Sendfile acceleration to Puma [https://github.com/basecamp/thruster/]
 gem "thruster", require: false
 
-# Use Active Storage variants [https://guides.rubyonrails.org/active_storage_overview.html#transforming-images]
-gem "image_processing", "~> 1.2"
+# image_processing は使っていないので外した（2026-12-08、GHSA-jm85-wxjw-3vv5 ほか）。画像の変換は Cloudinary が行う。
+# Active Storage の variant（画像の変換）を使うことになったら戻す（load_defaults の variant_processor は :vips）。
 
 # フロント（Vercel）とバック（Render）は別オリジンのため CORS が要る。
 gem "rack-cors"
