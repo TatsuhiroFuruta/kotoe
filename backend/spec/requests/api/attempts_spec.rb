@@ -411,6 +411,21 @@ RSpec.describe "挑戦 API", type: :request do
       )
     end
 
+    # 本人の未公開（下書き・生成中）も、お題が削除済みなら伏せた post で返す。
+    # 挑戦詳細の「まだ公開されていません」と、生成中のポーリングがこの形に依存する。
+    it "お題が削除されていても、自分の下書きは伏せた post で取得できる" do
+      attempt = create(:attempt, user: user, post: post_record)
+      post_record.discard!
+
+      get "/api/attempts/#{attempt.id}", headers: auth_headers(token)
+
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body["attempt"]["status"]).to eq("draft")
+      expect(response.parsed_body["post"]).to eq(
+        "id" => post_record.id, "title" => nil, "image_public_id" => nil, "discarded" => true
+      )
+    end
+
     it "お題が削除されていても、他人の下書きは 404" do
       others = create(:attempt, post: post_record)
       post_record.discard!

@@ -53,7 +53,8 @@ export function AttemptDetail({ attemptId }: { attemptId: number }) {
       .catch((error: unknown) => {
         // 自分で中断した（アンマウントした）ものは失敗ではない。
         if (controller.signal.aborted) return;
-        // 404 は削除済み・存在しない・他人の未公開・お題が削除済み。待っても変わらないので再試行を出さない。
+        // 404 は削除済み・存在しない・他人の未公開。待っても変わらないので再試行を出さない。
+        // お題が削除済みでも 404 にはならない（4-7。post.discarded で描き分ける）。
         const outcome: Outcome =
           error instanceof ApiError && error.status === 404
             ? { kind: "not_found" }

@@ -103,6 +103,10 @@ README の機能・データモデルから導いた、**画面一覧 → Next.j
   元画像を必要とするため）。`published` は誰でも、それ以外は**本人のみ**で、他人・未認証からは
   404（403 や 401 にせず存在ごと隠す）。**生成中はまだ公開されていないので、
   フロントのポーリングは Authorization ヘッダを付ける必要がある。**
+  - `post` には `discarded` が付く（issue 4-7）。**お題が削除済みでも挑戦は返す**（見せる条件は上と同じ）。
+    そのとき `post` は `{ "id", "title": null, "image_public_id": null, "discarded": true }` だけになり、
+    タイトルと元画像を伏せる（マイページの `post` サマリと同じ形）。削除済みでなければ今までのキーに `"discarded": false` が付く。
+    いいね（`POST/DELETE /api/attempts/:id/like`）は、お題が削除済みなら 404 のまま。
 - `DELETE` は論理削除で、`generated_at` を消さない（**回数は戻らない**）。生成中でも削除できる。
 - 描写（`description`）は **1〜1,000 文字**。超過は 422 `{ "errors": { "description": ["too_long"] } }`。
 
