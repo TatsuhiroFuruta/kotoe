@@ -163,10 +163,22 @@ export type AttemptResponse = {
   attempt: Attempt;
 };
 
-/** GET /api/attempts/:id。published 以外は本人にしか見えず、それ以外は 404 */
+/**
+ * GET /api/attempts/:id の post で、お題が削除済みのとき（4-7）。API は title と image_public_id を
+ * null で返すが、型には持たせない。読むと「無題」「画像なし」のお題と同じ見え方になり、伏せたことに気づけない。
+ */
+export type DiscardedAttemptPost = { id: number; discarded: true };
+
+/** GET /api/attempts/:id の post。discarded で絞ってから中身を読む */
+export type AttemptShowPost = (PostSummary & { discarded: false }) | DiscardedAttemptPost;
+
+/**
+ * GET /api/attempts/:id。published 以外は本人にしか見えず、それ以外は 404。
+ * お題が削除済みでも返る（4-7）。
+ */
 export type AttemptShowResponse = {
   attempt: Attempt;
-  post: PostSummary;
+  post: AttemptShowPost;
 };
 
 /** POST / DELETE /api/attempts/:id/like。どちらも冪等で、更新後の liked と likes_count を含む。 */

@@ -37,6 +37,7 @@ function response(
       likes_count: 0,
       favorited: false,
       created_at: "2026-10-28T00:00:00Z",
+      discarded: false,
     },
   };
 }
