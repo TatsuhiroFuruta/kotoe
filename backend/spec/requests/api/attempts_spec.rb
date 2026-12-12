@@ -308,7 +308,8 @@ RSpec.describe "挑戦 API", type: :request do
       expect(response.parsed_body["post"]).to include(
         "id" => post_record.id,
         "image_public_id" => post_record.image_public_id,
-        "favorited" => false
+        "favorited" => false,
+        "discarded" => false
       )
     end
 
@@ -396,11 +397,35 @@ RSpec.describe "挑戦 API", type: :request do
       expect(response).to have_http_status(:not_found)
     end
 
-    it "お題が削除されていたら 404" do
+    # 4-7：お題を消しても、挑戦した人の作品と共有リンクは残す。タイトルと元画像は伏せる。
+    it "お題が削除されていても、公開済みの挑戦は未認証で取得でき、post は伏せた形になる" do
       attempt = create(:attempt, :published, user: user, post: post_record)
       post_record.discard!
 
       get "/api/attempts/#{attempt.id}"
+
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body["attempt"]).to include("id" => attempt.id, "status" => "published")
+      expect(response.parsed_body["post"]).to eq(
+        "id" => post_record.id, "title" => nil, "image_public_id" => nil, "discarded" => true
+      )
+    end
+
+    it "お題が削除されていても、他人の下書きは 404" do
+      others = create(:attempt, post: post_record)
+      post_record.discard!
+
+      get "/api/attempts/#{others.id}", headers: auth_headers(token)
+
+      expect(response).to have_http_status(:not_found)
+    end
+
+    it "お題が削除されていても、削除済みの挑戦は 404" do
+      attempt = create(:attempt, :published, user: user, post: post_record)
+      attempt.discard!
+      post_record.discard!
+
+      get "/api/attempts/#{attempt.id}", headers: auth_headers(token)
 
       expect(response).to have_http_status(:not_found)
     end
