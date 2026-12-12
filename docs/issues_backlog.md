@@ -1423,11 +1423,14 @@ ER図・画面・API設計をもとに、実装を**依存関係の順**にマ�
   **Origin を `https://kotoe-api.onrender.com`（API 自身）にすると `101 Switching Protocols` で接続が成立した**（Action Cable は既定で同じホストからの接続を許す。
   ブラウザ以外なら Origin は偽れる）。websocket-driver の脆弱性（PR #177 で 0.9.2 に更新）のような、使っていない機能の脆弱性の入口になる
 - タスク：
-  - [ ] `require "action_cable/engine"` をコメントアウトし、`config/cable.yml` を削除する（他に Action Cable を参照している設定が無いか確かめる）
-  - [ ] rspec・rubocop・起動を確かめる。ローカルで `/cable` への WebSocket の接続要求が 101 にならないこと
+  - [x] `require "action_cable/engine"` をコメントアウトし、`config/cable.yml` を削除する（他に Action Cable を参照している設定が無いか確かめる）
+  - [x] rspec・rubocop・起動を確かめる。ローカルで `/cable` への WebSocket の接続要求が 101 にならないこと
   - [ ] 本番で、Origin を API 自身にした接続要求が 101 にならない（404 など）ことを確かめる
 - 注意：`gem "rails"` のままなので、actioncable と websocket-driver の gem は依存として残る（読み込まれないだけ）。
   gem ごと外すには `rails` を個別の gem に分ける必要があり、範囲外
+  - gem ごと外すのは公開前でなくてよい（2026-12-12 に決定。設計書 `docs/superpowers/specs/2026-12-12-issue-8-14-close-action-cable-design.md`）。
+    読み込まないので実行中の入口は無く、残るのは bundler-audit が `Gemfile.lock` だけで判定するための CI の赤だけ。
+    websocket-driver の advisory が繰り返し CI を止めるようになったら、別の issue で考える
 - 完了条件：本番の `/cable` が WebSocket の接続を受け付けない。
 
 ### 🔵 8-15. 毎晩の再起動が GitHub の schedule の遅れで昼間に走らないようにする
