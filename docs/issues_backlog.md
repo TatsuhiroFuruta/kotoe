@@ -1413,8 +1413,8 @@ ER図・画面・API設計をもとに、実装を**依存関係の順**にマ�
   - 8-5（CSP）・8-3（OGP）・8-8（GA4）は URL・オリジンを含む。どちらを先に入れるかで設定の書き直しが要る
 - 完了条件：新しいドメインからコアループが動き、`kotoe.vercel.app` からも引き続き動く。
 
-### 🔵 8-14. 使っていない Action Cable を外して /cable を閉じる
-- GitHub：#178
+### ✅ 🔵 8-14. 使っていない Action Cable を外して /cable を閉じる
+- GitHub：#178（PR #181 で完了、2026-12-12）
 - 依存：なし
 - 背景（2026-12-08、PR #177 のレビューで判明）：Kotoe は Action Cable（WebSocket）を使っていない（`app/channels` が無い）のに、
   `backend/config/application.rb` の `require "action_cable/engine"` で `/cable` が本番に公開されている。
@@ -1425,7 +1425,10 @@ ER図・画面・API設計をもとに、実装を**依存関係の順**にマ�
 - タスク：
   - [x] `require "action_cable/engine"` をコメントアウトし、`config/cable.yml` を削除する（他に Action Cable を参照している設定が無いか確かめる）
   - [x] rspec・rubocop・起動を確かめる。ローカルで `/cable` への WebSocket の接続要求が 101 にならないこと
-  - [ ] 本番で、Origin を API 自身にした接続要求が 101 にならない（404 など）ことを確かめる
+  - [x] 本番で、Origin を API 自身にした接続要求が 101 にならない（404 など）ことを確かめる
+    - 2026-12-12 に確認：`404 Not Found`（`Content-Type: text/html`。Rails のルーティングの 404）。Origin を `https://kotoe.vercel.app` にしても 404。
+      Action Cable が有効な版では、`/cable` には Action Cable 自身が `404 text/plain`（"Page not found"）で答えるので、content-type で見分けられる
+    - **確かめるときは `curl --http1.1` を付ける。** https の curl は既定で HTTP/2 を使い、HTTP/2 では `Connection: Upgrade` が使えないので、WebSocket の接続要求にならない
 - 注意：`gem "rails"` のままなので、actioncable と websocket-driver の gem は依存として残る（読み込まれないだけ）。
   gem ごと外すには `rails` を個別の gem に分ける必要があり、範囲外
   - gem ごと外すのは公開前でなくてよい（2026-12-12 に決定。設計書 `docs/superpowers/specs/2026-12-12-issue-8-14-close-action-cable-design.md`）。
@@ -1492,7 +1495,7 @@ MVP（8-2b）の後、URL を告知・提出する前に入れておくもの（
 | 8-10 CI 専用キーの権限 | CI からキーが漏れたとき、本番の画像まで操作されないように |
 | 7-3f お題カードのリンク名 | スクリーンリーダーで、どのお題へのリンクかが分かるように |
 | 7-6c お題の削除 | 投稿した人が、自分のお題を消せないままにならないように（2026-11-15 追加） |
-| 8-14 `/cable` を閉じる | 使っていない WebSocket の入口が本番に開いている（2026-12-08 追加） |
+| ✅ 8-14 `/cable` を閉じる | 使っていない WebSocket の入口が本番に開いている（2026-12-08 追加。2026-12-12 完了） |
 | 8-15 再起動の時刻 | 利用者がいる昼間に再デプロイが走らないように（2026-12-08 追加） |
 
 依存の順：8-7 → 8-8、7-7a → 8-9、8-13 → 8-6。8-5 と 8-8 は互いの設定に影響する（8-5 の「踏みやすい罠」4）。
