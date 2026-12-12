@@ -39,11 +39,12 @@ module Api
 
     def show
       attempt = visible_attempt
-      post = Post.kept.includes(:user).with_counts.find(attempt.post_id)
+      # 削除済みのお題も引く（4-7）。お題を消しても、挑戦した人の作品と共有リンクは残す。
+      post = Post.includes(:user).with_counts.find(attempt.post_id)
 
       render json: {
         attempt: AttemptSerializer.call(attempt, liked: liked?(attempt)),
-        post: PostSerializer.call(post, favorited: favorited?(post))
+        post: show_post_json(post)
       }
     end
 
@@ -62,8 +63,8 @@ module Api
     # 他人の挑戦・存在しない ID・削除済みは、すべて RecordNotFound → 404 になる。
     #
     # お題側も見るのは Post#discard が挑戦にカスケードしないため（likeable_attempt と
-    # 同じ形・同じ理由）。挑戦だけを見ると kept のままなので、読み取り API からは
-    # 辿れない（お題が 404 になる）のに書き込みだけ通る。とくに generate は、
+    # 同じ形・同じ理由）。挑戦だけを見ると kept のままなので、お題一覧・詳細からは
+    # 辿れないのに書き込みだけ通る。とくに generate は、
     # 比較相手のいない結果のために 1 日の生成枠と実費を失わせる
     # （枠は enqueue 時に消費し、削除しても戻らない）。
     def editable_attempt
@@ -76,6 +77,15 @@ module Api
     # この導線が生きている前提である（Attempt.listing_for_user 参照）。
     def owned_attempt
       current_user.attempts.kept.find(params[:id])
+    end
+
+    # show の post。削除済みのお題はタイトルと元画像を伏せる（PostSummarySerializer。伏せる理由はそちら）。
+    # discarded は show でだけ足し、PostSerializer には持たせない。一覧・詳細には削除済みのお題が
+    # 出てこないので、そこでは常に false で意味が無い。フロントはこの値で型を絞る。
+    def show_post_json(post)
+      return PostSummarySerializer.call(post) if post.discarded?
+
+      PostSerializer.call(post, favorited: favorited?(post)).merge(discarded: false)
     end
 
     # 公開済みは誰でも、それ以外は本人だけ。見えない場合は 403 ではなく 404 にして

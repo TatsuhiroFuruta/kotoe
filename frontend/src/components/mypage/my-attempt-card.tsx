@@ -15,8 +15,7 @@ const CARD_CLASSES = "overflow-hidden rounded-card border border-line bg-surface
 /**
  * 自分の挑戦カード。投稿者は常に本人なので名前は出さない。
  *
- * お題が削除済みのときはリンクにしない。挑戦詳細 API が Post.kept.find で 404 を返すため、
- * 押せるようにすると行き先が「見つかりません」になる。
+ * お題が削除済みでも挑戦詳細へのリンクにする。挑戦詳細はお題を伏せて開ける（4-7）。
  */
 export function MyAttemptCard({
   attempt,
@@ -72,15 +71,6 @@ export function MyAttemptCard({
       <DeleteAttemptButton attemptId={attempt.id} kind="attempt" onDeleted={onDeleted} />
     </div>
   );
-
-  if (post.discarded) {
-    return (
-      <article className={`${CARD_CLASSES} flex h-full flex-col`}>
-        <div>{body}</div>
-        {footer}
-      </article>
-    );
-  }
 
   return (
     // 枠の強調は、リンクに乗ったときだけにする（削除の行に乗っても挑戦詳細へは移らないため）。

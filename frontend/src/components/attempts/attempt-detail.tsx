@@ -18,7 +18,7 @@ import { mypageHref } from "@/lib/mypage/mypage-query";
 import { postDetailHref } from "@/lib/posts/post-detail-query";
 import { postsHref } from "@/lib/posts/posts-query";
 import { toRequestErrorMessage } from "@/lib/request-error-messages";
-import type { Attempt, AttemptShowResponse } from "@/types/api";
+import type { Attempt, AttemptShowPost, AttemptShowResponse } from "@/types/api";
 
 type Outcome =
   | { kind: "success"; data: AttemptShowResponse }
@@ -53,7 +53,8 @@ export function AttemptDetail({ attemptId }: { attemptId: number }) {
       .catch((error: unknown) => {
         // 自分で中断した（アンマウントした）ものは失敗ではない。
         if (controller.signal.aborted) return;
-        // 404 は削除済み・存在しない・他人の未公開・お題が削除済み。待っても変わらないので再試行を出さない。
+        // 404 は削除済み・存在しない・他人の未公開。待っても変わらないので再試行を出さない。
+        // お題が削除済みでも 404 にはならない（4-7。post.discarded で描き分ける）。
         const outcome: Outcome =
           error instanceof ApiError && error.status === 404
             ? { kind: "not_found" }
@@ -78,7 +79,7 @@ export function AttemptDetail({ attemptId }: { attemptId: number }) {
   const fetched = outcome.data.attempt;
 
   // 本人にだけ返る draft / generating / failed は比較ビューにしない（決定 2）。
-  if (fetched.status !== "published") return <AttemptNotPublished postId={post.id} />;
+  if (fetched.status !== "published") return <AttemptNotPublished post={post} />;
 
   const attempt: Attempt =
     likeOverride?.attemptId === fetched.id
@@ -96,18 +97,30 @@ export function AttemptDetail({ attemptId }: { attemptId: number }) {
 
   return (
     <article className="flex flex-col gap-6">
-      <div className="flex flex-col gap-2">
-        <Link
-          href={postDetailHref(post.id)}
-          className="self-start text-sm text-accent hover:text-accent-strong"
-        >
-          ← お題に戻る
-        </Link>
-        {/* 公開 UGC。{value} のまま置く。長い英数字がはみ出さないよう wrap-break-word。 */}
-        <h1 className="text-2xl font-semibold tracking-tight wrap-break-word text-ink">
-          <PostTitleText title={post.title} />
-        </h1>
-      </div>
+      {/* お題が削除済みなら、戻る先もタイトルも無い（4-7）。挑戦の中身は残して見せる。 */}
+      {post.discarded ? (
+        <div className="flex flex-col gap-2">
+          <Link href={postsHref()} className="self-start text-sm text-accent hover:text-accent-strong">
+            ← お題を探す
+          </Link>
+          <h1 className="text-2xl font-semibold tracking-tight text-ink">
+            こちらのお題は削除済みです
+          </h1>
+        </div>
+      ) : (
+        <div className="flex flex-col gap-2">
+          <Link
+            href={postDetailHref(post.id)}
+            className="self-start text-sm text-accent hover:text-accent-strong"
+          >
+            ← お題に戻る
+          </Link>
+          {/* 公開 UGC。{value} のまま置く。長い英数字がはみ出さないよう wrap-break-word。 */}
+          <h1 className="text-2xl font-semibold tracking-tight wrap-break-word text-ink">
+            <PostTitleText title={post.title} />
+          </h1>
+        </div>
+      )}
 
       <AttemptComparison post={post} attempt={attempt} />
 
@@ -126,16 +139,19 @@ export function AttemptDetail({ attemptId }: { attemptId: number }) {
         <p className="text-sm text-ink-muted">
           いいね <span className="font-medium text-ink">{attempt.likes_count}</span>
         </p>
-        <LikeButton
-          attempt={attempt}
-          onChange={(updated) =>
-            setLikeOverride({
-              attemptId: updated.id,
-              liked: updated.liked,
-              likesCount: updated.likes_count,
-            })
-          }
-        />
+        {/* お題が削除済みなら数だけ出す。いいね API は 404 を返す（5-1）うえ、競う場がもう無い（4-7 決定 3）。 */}
+        {!post.discarded && (
+          <LikeButton
+            attempt={attempt}
+            onChange={(updated) =>
+              setLikeOverride({
+                attemptId: updated.id,
+                liked: updated.liked,
+                likesCount: updated.likes_count,
+              })
+            }
+          />
+        )}
         <CopyLinkButton href={attemptDetailHref(attempt.id)} />
         {downloadHref !== null && (
           // download 属性は付けない（別オリジンでは効かない）。fl_attachment で保存させる。
@@ -195,13 +211,16 @@ function AttemptNotFound() {
   );
 }
 
-function AttemptNotPublished({ postId }: { postId: number }) {
+function AttemptNotPublished({ post }: { post: AttemptShowPost }) {
   return (
     <div className="flex flex-col items-center gap-3 rounded-card border border-line bg-surface p-10 text-center">
       <p className="text-ink">この挑戦はまだ公開されていません</p>
-      <Link href={postDetailHref(postId)} className="text-accent hover:text-accent-strong">
-        お題に戻る
-      </Link>
+      {/* お題が削除済みなら戻る先が無い（お題詳細は 404）。 */}
+      {!post.discarded && (
+        <Link href={postDetailHref(post.id)} className="text-accent hover:text-accent-strong">
+          お題に戻る
+        </Link>
+      )}
     </div>
   );
 }
