@@ -55,20 +55,22 @@ Action Cable を参照しているのは次の 3 か所だけ（2026-12-12 に `
    使っていない理由を 1 行コメントで添える。
 2. `backend/config/cable.yml` を削除する。
 3. `backend/config/environments/development.rb`：Action Cable のコメント 2 行（80-81 行）を消す。
-4. request spec を 1 本足す（`backend/spec/requests/cable_spec.rb`）。WebSocket の upgrade ヘッダ
-   （`Upgrade: websocket`・`Connection: Upgrade`・`Sec-WebSocket-Key`・`Sec-WebSocket-Version: 13`・API 自身の `Origin`）を付けて
-   `GET /cable` を送り、404 になることを確かめる。誰かが engine を戻したときに気づくためのもの（設計者の判断）。
-   - **ミューテーションで確かめる。** require を戻すと spec が赤になること、戻した後に元へ戻すと green になることを見る。
+4. spec を 1 本足す（`backend/spec/requests/cable_spec.rb`）。**ルートの一覧に `/cable` が無い**ことを確かめる。
+   誰かが engine を戻したときに気づくためのもの（設計者の判断）。
+   - **upgrade 要求の応答（404）では確かめない。** 2026-12-12 に実測したところ、engine が有効な状態でも、
+     テスト環境の要求（Rack::Test と同じ `Rack::MockRequest`、upgrade ヘッダと同じホストの Origin 付き）は 404 だった
+     （同じ時点で、ローカルの開発サーバーへの curl は 101）。テストの要求には実際の接続の乗っ取り（`rack.hijack`）が無いためと考えられる。
+     応答で確かめる spec は、engine の有無にかかわらず green になり、何も守らない。
+   - engine が有効なとき、ルートには `/cable`（`ActionCable::Server::Base`、internal）が載っている（同日に実測）。
+   - **ミューテーションで確かめる。** require を戻すと spec が赤になること、元へ戻すと green になることを見る。
      戻し方は git を使わず、書き換えたのと同じ手段（逆の置換）で戻す。
-   - require を戻したときの応答が 404 以外になるかは、ミューテーションの実測で確かめる（Rack::Test は実際の WebSocket の接続を張らないため）。
-     404 のままなら spec は何も守っていないことになるので、そのときは spec の確かめ方を見直す。
 5. `docs/issues_backlog.md` 8-14：タスクのチェックと、「注意」に gem ごと外す条件を書き足す。
 
 ## 確かめること
 
 - ローカル：`bundle exec rspec`・`bundle exec rubocop` が通る。backend と worker（Solid Queue）が起動する。
-- ローカル：curl で、Origin を API 自身にした upgrade 要求を `http://localhost:3001/cable` に送り、101 にならない（404）ことを見る。
-  可能なら、変更前の main の状態で 101 になることも先に記録しておく（比較のため）。
+- ローカル：curl で、Origin を API 自身にした upgrade 要求を `http://localhost:3000/cable` に送り、101 にならない（404）ことを見る。
+  変更前の状態では 101 になることを記録済み（2026-12-12）。
 - E2E（`e2e/scripts/run-local.sh`）が通る。Action Cable を外しても起動とコアループに影響が無いことを見る。
 - 本番（マージ・デプロイ後）：Origin を `https://kotoe-api.onrender.com` にした upgrade 要求が 101 にならないことを確かめ、#178 を閉じる。
   push だけでは本番に出ない（Render は main 追跡）。起動時に要る環境変数の追加は無い。
