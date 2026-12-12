@@ -14,6 +14,10 @@
 # 取り下げた画像の public_id を、そのお題に挑戦した全員のマイページから配り続けることに
 # なる。Cloudinary の URL は public_id から誰でも組み立てられるため。
 # カードに残る操作は DELETE /api/attempts/:id だけなので、この 2 つで足りる。
+#
+# ただし伏せるのはお題の画像だけ。4-7 以降、削除済みのお題についた公開済みの挑戦（再現画像・描写文）は
+# 誰でも開けるので、お題の discard だけでは取り下げとして足りない（取り下げるなら挑戦も discard する。
+# 投稿者の削除と運営の取り下げを区別するのは 5-3 の申し送り）。
 class PostSummarySerializer
   def self.call(post)
     discarded = post.discarded?
