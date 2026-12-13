@@ -225,3 +225,9 @@ export function toTitleEditFailure(error: unknown): TitleEditFailure {
   }
   return { kind: "form", message: toRequestErrorMessage(error) };
 }
+
+// お題の削除（7-6c）。お題についた他の人の挑戦は残る（4-7）ので、それを確認ダイアログで伝える（設計書 決定 2）。
+export const DELETE_POST_TITLE = "このお題を削除しますか？";
+export const DELETE_POST_NOTE =
+  "お題一覧とお題の詳細からは見えなくなります。挑戦した人の画像と挑戦詳細は残ります";
+export const POST_DELETED_MESSAGE = "お題を削除しました";

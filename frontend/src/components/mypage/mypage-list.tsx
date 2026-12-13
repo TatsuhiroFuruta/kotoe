@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { DraftCard } from "@/components/mypage/draft-card";
 import { EditPostTitleButton } from "@/components/mypage/edit-post-title-button";
 import { MyAttemptCard } from "@/components/mypage/my-attempt-card";
+import { DeletePostButton } from "@/components/posts/delete-post-button";
 import { PostCard } from "@/components/posts/post-card";
 import { buttonClasses } from "@/components/ui/button";
 import { CardGridSkeleton } from "@/components/ui/card-grid-skeleton";
@@ -182,7 +183,7 @@ function ListResults({
               <PostCard post={post} />
               {/* お気に入りタブも同じ PostCard の一覧なので、自分のお題のタブにだけ置く。 */}
               {query.tab === "posts" && (
-                <div className="mt-2 flex justify-end">
+                <div className="mt-2 flex justify-end gap-2">
                   <EditPostTitleButton
                     postId={post.id}
                     title={post.title}
@@ -190,6 +191,8 @@ function ListResults({
                     // お題が消えていたので、削除と同じく最後の 1 枚ならページを戻し、統計も取り直す。
                     onGone={() => onDeleted(itemCount)}
                   />
+                  {/* 削除のあとは挑戦・下書きと同じ扱い（最後の 1 枚ならページを戻し、統計も取り直す）。 */}
+                  <DeletePostButton postId={post.id} onDeleted={() => onDeleted(itemCount)} />
                 </div>
               )}
             </li>

@@ -7,7 +7,7 @@
  * 抜きに Vitest で検証できるようにするため。
  */
 
-export type ToastType = "success" | "error";
+export type ToastType = "success" | "error" | "info";
 
 export type Toast = {
   id: number;
@@ -29,10 +29,12 @@ const MAX_VISIBLE = 3;
  * 自動消去までの時間。error を長くするのは、失敗は読んで判断する必要がある
  * （「生成に失敗しました」→ もう一度押すか決める）のに対し、成功は認識する
  * だけで済むため。同じ 4 秒だと失敗の文面を読み切る前に消える。
+ * info も読んで判断が要る案内（例：画像はマイページから見られる）なので 8 秒にする。
  */
 const DURATION_MS: Record<ToastType, number> = {
   success: 4000,
   error: 8000,
+  info: 8000,
 };
 
 /**
@@ -164,6 +166,9 @@ function dismiss(id: number): void {
  * ここに出すのは**画面遷移を伴わない操作の結果**だけ。フォームの
  * バリデーションエラーは出さないこと（数秒で消えると、入力を直すために
  * 読む必要があるものが読めなくなる）。そちらは TextField の error prop が担当。
+ *
+ * info は失敗ではないが読んでほしい案内に使う。error で出すと、失敗していないのに
+ * 赤く出て失敗に見える（7-6c 設計書 決定 4）。
  */
 export const toast = {
   success(message: string): void {
@@ -172,6 +177,10 @@ export const toast = {
 
   error(message: string): void {
     push("error", message);
+  },
+
+  info(message: string): void {
+    push("info", message);
   },
 
   dismiss(id: number): void {

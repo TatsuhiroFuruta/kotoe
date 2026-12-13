@@ -105,11 +105,18 @@ function announcementOf(phase: Phase): string {
 export function AttemptComposer({
   postId,
   onPublished,
+  onGeneratingChange,
   resumeDraftId,
   onResumeEnd,
 }: {
   postId: number;
   onPublished: () => void;
+  /**
+   * 生成中かどうかが変わったとき（7-6c）。お題詳細は、生成中にお題が 404 になったら案内を出す。
+   * 生成中＝ジョブを起動してポーリングしている間と、打ち切り後のまだ生成しているかもしれない間。
+   * 起動の要求を送っている最中（starting）は、ジョブができたか分からないので含めない。
+   */
+  onGeneratingChange: (generating: boolean) => void;
   /** 受け口（?draft=<id>）の下書き id。無ければ null（7-6b 設計書 決定 2） */
   resumeDraftId: number | null;
   /** 受け口の ?draft= を URL から外す。開けなかったとき・生成が始まったときに呼ぶ */
@@ -211,6 +218,8 @@ export function AttemptComposer({
     // 受け口の下書きを読み込んでいる間。押すと、届いた下書きとは別の下書きを作ってしまう。
     resumePending;
   const isSaved = draftId !== null && text === savedText;
+  const generating =
+    phase.kind === "polling" || (phase.kind === "stalled" && phase.reason === "timed_out");
   const overLimit = text.length > DESCRIPTION_MAX_LENGTH;
   const panelState = panelStateOf(phase);
 
@@ -241,6 +250,12 @@ export function AttemptComposer({
   useEffect(() => {
     if (focusRequest > 0) textareaRef.current?.focus();
   }, [focusRequest]);
+
+  // 親の再描画のたびに作り直される関数なので、依存に入れず useEffectEvent で包む（onResumeEnd と同じ）。
+  const reportGenerating = useEffectEvent((value: boolean) => onGeneratingChange(value));
+  useEffect(() => {
+    reportGenerating(generating);
+  }, [generating]);
 
   /**
    * 下書きの作成（POST）か更新（PATCH）。savedText には、応答時点の text ではなく

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { AttemptComposer } from "@/components/attempts/attempt-composer";
 import { AttemptList, type AttemptListState } from "@/components/attempts/attempt-list";
@@ -11,12 +11,19 @@ import { PostHero } from "@/components/posts/post-hero";
 import { buttonClasses } from "@/components/ui/button";
 import { ApiError, apiFetch } from "@/lib/api";
 import {
+  POST_DELETED_DURING_GENERATION_MESSAGE,
+  POST_DELETED_WHILE_GENERATING_MESSAGE,
+} from "@/lib/attempts/attempt-messages";
+import { mypageHref } from "@/lib/mypage/mypage-query";
+import {
   postDetailApiPath,
   postDetailHref,
   type PostDetailQuery,
 } from "@/lib/posts/post-detail-query";
 import { postsHref } from "@/lib/posts/posts-query";
+import { settlePostDetailFetch, type PostGoneNotice } from "@/lib/posts/post-gone-notice";
 import { toRequestErrorMessage } from "@/lib/request-error-messages";
+import { toast } from "@/lib/toast/toast-store";
 import type { PostDetailResponse } from "@/types/api";
 
 type Outcome =
@@ -63,22 +70,44 @@ export function PostDetail({
     null,
   );
 
+  // 描写フォームの公開を受けた取り直しを待っているか（7-6c 設計書 決定 3）。描画には使わないので ref。
+  const awaitingPublishRefetchRef = useRef(false);
+  // 描写フォームが生成中か（7-6c）。404 の応答を受けた時点の値で案内を決めるので ref で持つ。
+  const generatingRef = useRef(false);
+
   useEffect(() => {
     const controller = new AbortController();
+    // 開始時には読むだけで消さない。開発環境（StrictMode）では effect が 2 回走り、1 回目は中断される。
+    // ここで消すと中断された 1 回目が印を使い切り、2 回目の応答で案内が出ない。
+    // 消すかどうかは応答を受けてから settlePostDetailFetch が決める（5xx・通信エラーでは残す）。
+    const fromPublish = awaitingPublishRefetchRef.current;
 
     apiFetch<PostDetailResponse>(apiPath, { signal: controller.signal })
       .then((data) => {
+        const settled = settlePostDetailFetch(
+          { fromPublish, generating: generatingRef.current },
+          { kind: "success" },
+        );
+        if (settled.stopAwaiting) awaitingPublishRefetchRef.current = false;
         setResult({ key: requestKey, outcome: { kind: "success", data } });
         setLastSuccess({ postId, data });
       })
       .catch((error: unknown) => {
         // 自分で中断した（クエリが変わった／アンマウントした）ものは失敗ではない。
         if (controller.signal.aborted) return;
+        const settled = settlePostDetailFetch(
+          { fromPublish, generating: generatingRef.current },
+          { kind: "failure", error },
+        );
+        if (settled.stopAwaiting) awaitingPublishRefetchRef.current = false;
+        // 生成した（している）人に、画像の見られる場所を案内する。この画面にはもう出せない。
+        const noticeMessage = noticeMessageOf(settled.notice);
+        if (noticeMessage !== null) toast.info(noticeMessage);
         // 404 は削除済み・存在しないお題。待っても変わらないので再試行を出さない。
-        const outcome: Outcome =
-          error instanceof ApiError && error.status === 404
-            ? { kind: "not_found" }
-            : { kind: "error", message: toRequestErrorMessage(error) };
+        const notFound = error instanceof ApiError && error.status === 404;
+        const outcome: Outcome = notFound
+          ? { kind: "not_found" }
+          : { kind: "error", message: toRequestErrorMessage(error) };
         setResult({ key: requestKey, outcome });
       });
 
@@ -87,6 +116,10 @@ export function PostDetail({
 
   const outcome = result?.key === requestKey ? result.outcome : null;
   const retry = () => setRetryCount((count) => count + 1);
+  const refetchAfterPublish = () => {
+    awaitingPublishRefetchRef.current = true;
+    retry();
+  };
   // 受け口の ?draft= を外す（7-6b 設計書 決定 2）。sort / page は残し、描写フォームの位置から動かさない。
   // apiPath は draft を含まないので、外しても詳細の取り直しは起きない。
   const endResume = () => router.replace(postDetailHref(postId, query), { scroll: false });
@@ -125,6 +158,9 @@ export function PostDetail({
         post={current.post}
         favorited={favorited}
         onFavoritedChange={(value) => setFavoritedOverride({ postId, value })}
+        // 削除したら投稿したお題のタブへ。replace にして、「戻る」で消したお題の画面に戻さない
+        // （挑戦詳細で挑戦を消したときと同じ。7-6b 設計書 決定 4）。
+        onDeleted={() => router.replace(mypageHref({ tab: "posts" }))}
       />
       <BestAttempts attempts={current.best_attempts} />
       {/*
@@ -134,13 +170,28 @@ export function PostDetail({
       */}
       <AttemptComposer
         postId={postId}
-        onPublished={retry}
+        onPublished={refetchAfterPublish}
+        onGeneratingChange={(value) => {
+          generatingRef.current = value;
+        }}
         resumeDraftId={draftId}
         onResumeEnd={endResume}
       />
       <AttemptList postId={postId} query={query} state={listState} onRetry={retry} />
     </div>
   );
+}
+
+/** 案内の種類ごとの文言。画像がもうある（published）か、まだ生成中（generating）かで言い分ける。 */
+function noticeMessageOf(notice: PostGoneNotice): string | null {
+  switch (notice) {
+    case "published":
+      return POST_DELETED_DURING_GENERATION_MESSAGE;
+    case "generating":
+      return POST_DELETED_WHILE_GENERATING_MESSAGE;
+    case null:
+      return null;
+  }
 }
 
 function PostDetailSkeleton() {
