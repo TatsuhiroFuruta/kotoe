@@ -1,5 +1,9 @@
+"use client";
+
+import { DeletePostButton } from "@/components/posts/delete-post-button";
 import { FavoriteButton } from "@/components/posts/favorite-button";
 import { PostTitleText } from "@/components/posts/post-title-text";
+import { useAuth } from "@/lib/auth/auth-context";
 import { postImageUrlOrNull } from "@/lib/cloudinary";
 import { postImageAlt } from "@/lib/posts/post-title";
 import type { PostSummary } from "@/types/api";
@@ -14,17 +18,24 @@ import type { PostSummary } from "@/types/api";
  * までに縮めて中央に置く。枠を本文の幅に固定して object-contain で収めると、横長の画像以外
  * （4:3・正方形・縦長の写真）では左右に枠の背景が帯になって見えるため。
  * 小さい画像も c_fit が 1280 の枠まで拡大して配信するので、切手大にはならない。
+ *
+ * 削除は投稿者本人にだけ出す（7-6c）。ログイン状態の確定前（loading）は出さない。
  */
 export function PostHero({
   post,
   favorited,
   onFavoritedChange,
+  onDeleted,
 }: {
   post: PostSummary;
   favorited: boolean;
   onFavoritedChange: (favorited: boolean) => void;
+  /** 投稿者がお題を削除したあと */
+  onDeleted: () => void;
 }) {
+  const auth = useAuth();
   const src = postImageUrlOrNull(post.image_public_id);
+  const isOwner = auth.status === "authenticated" && auth.user.id === post.user.id;
 
   return (
     <section className="flex flex-col gap-4">
@@ -63,7 +74,10 @@ export function PostHero({
             </div>
           </dl>
         </div>
-        <FavoriteButton postId={post.id} favorited={favorited} onChange={onFavoritedChange} />
+        <div className="flex shrink-0 items-center gap-2">
+          <FavoriteButton postId={post.id} favorited={favorited} onChange={onFavoritedChange} />
+          {isOwner && <DeletePostButton postId={post.id} onDeleted={onDeleted} />}
+        </div>
       </div>
     </section>
   );

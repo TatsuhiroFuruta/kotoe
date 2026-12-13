@@ -43,6 +43,18 @@ export const DELETE_DRAFT_TITLE = "この下書きを削除しますか？";
 export const POST_GONE_MESSAGE = "このお題は削除されました";
 export const GENERATE_TARGET_GONE_MESSAGE = "この下書きは削除されたか、お題が削除されています";
 /**
+ * 生成中にお題が削除されたとき（7-6c 設計書 決定 3）。挑戦は公開されているが、お題詳細ごと
+ * 「見つかりませんでした」に切り替わるので、画像の見られる場所を案内する。失敗ではないので info で出す。
+ */
+export const POST_DELETED_DURING_GENERATION_MESSAGE =
+  "お題は削除されましたが、生成した画像はマイページの『自分の挑戦』から見られます";
+/**
+ * 生成がまだ終わっていないうちにお題詳細の取得が 404 になったとき。描写フォームごと画面から外れるが、
+ * 生成はサーバーで続く。画像はまだ無く、失敗することもあるので「生成した画像」とは言わない。
+ */
+export const POST_DELETED_WHILE_GENERATING_MESSAGE =
+  "お題は削除されました。生成中の画像は、完成するとマイページの『自分の挑戦』から見られます";
+/**
  * 応答が不明だった生成を確かめたら、まだ draft だったとき。「開始できませんでした」と
  * 断定しない。Render のコールドスタートでは、処理待ちの generate より先に確認の GET が
  * 返ることがある。もう一度押せば、起動済みなら attempt_not_draft → 確認に合流し、

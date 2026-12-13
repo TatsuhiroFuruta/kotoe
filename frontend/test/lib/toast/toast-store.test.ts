@@ -37,6 +37,33 @@ describe("toastStore", () => {
     ]);
   });
 
+  it("info で追加したトーストに type が付く", () => {
+    toast.info("お知らせ");
+
+    expect(toastStore.get()).toEqual([
+      { id: expect.any(Number), type: "info", message: "お知らせ" },
+    ]);
+  });
+
+  it("info は 8 秒表示される（4 秒では消えない）", () => {
+    toast.info("お知らせ");
+
+    vi.advanceTimersByTime(7999);
+    expect(toastStore.get()).toHaveLength(1);
+
+    vi.advanceTimersByTime(1);
+    expect(toastStore.get()).toHaveLength(0);
+  });
+
+  it("上限を超えたら info より先に success を捨てる", () => {
+    toast.info("お知らせ");
+    toast.success("a");
+    toast.success("b");
+    toast.success("c");
+
+    expect(toastStore.get().map((item) => item.message)).toEqual(["お知らせ", "b", "c"]);
+  });
+
   it("4 件目が来ると一番古いものを押し出し、残りは投入順で並ぶ", () => {
     // 投入順と五十音順をわざと逆相関させる。一致する文言（あ・い・う・え）を
     // 使うと、実装がうっかりソートしていてもこのテストが通ってしまう。
