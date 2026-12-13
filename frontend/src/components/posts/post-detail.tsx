@@ -10,6 +10,7 @@ import { BestAttempts } from "@/components/attempts/best-attempts";
 import { PostHero } from "@/components/posts/post-hero";
 import { buttonClasses } from "@/components/ui/button";
 import { ApiError, apiFetch } from "@/lib/api";
+import { mypageHref } from "@/lib/mypage/mypage-query";
 import {
   postDetailApiPath,
   postDetailHref,
@@ -125,6 +126,9 @@ export function PostDetail({
         post={current.post}
         favorited={favorited}
         onFavoritedChange={(value) => setFavoritedOverride({ postId, value })}
+        // 削除したら投稿したお題のタブへ。replace にして、「戻る」で消したお題の画面に戻さない
+        // （挑戦詳細で挑戦を消したときと同じ。7-6b 設計書 決定 4）。
+        onDeleted={() => router.replace(mypageHref({ tab: "posts" }))}
       />
       <BestAttempts attempts={current.best_attempts} />
       {/*
