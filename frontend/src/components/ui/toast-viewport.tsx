@@ -13,30 +13,36 @@ import { toast, toastStore, type ToastType } from "@/lib/toast/toast-store";
 const TYPE_LABEL: Record<ToastType, string> = {
   success: "成功：",
   error: "エラー：",
+  info: "お知らせ：",
+};
+
+/** 種別のアイコンの色と形。info は失敗でも成功でもないので中立の色にする（7-6c 設計書 決定 4）。 */
+const ICON: Record<ToastType, { className: string; path: string }> = {
+  success: {
+    className: "text-accent",
+    path: "M10 18a8 8 0 100-16 8 8 0 000 16zm3.7-9.3a1 1 0 00-1.4-1.4L9 10.6 7.7 9.3a1 1 0 00-1.4 1.4l2 2a1 1 0 001.4 0l4-4z",
+  },
+  error: {
+    className: "text-danger",
+    path: "M10 18a8 8 0 100-16 8 8 0 000 16zM9 6a1 1 0 112 0v5a1 1 0 11-2 0V6zm1 9.5a1.25 1.25 0 100-2.5 1.25 1.25 0 000 2.5z",
+  },
+  info: {
+    className: "text-ink-muted",
+    path: "M10 18a8 8 0 100-16 8 8 0 000 16zm1-11a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 012 0v5a1 1 0 11-2 0V9z",
+  },
 };
 
 /** 種別のアイコン。読み上げは TYPE_LABEL が担うので aria-hidden でよい。 */
 function ToastIcon({ type }: { type: ToastType }) {
+  const icon = ICON[type];
   return (
     <svg
       viewBox="0 0 20 20"
       fill="currentColor"
       aria-hidden="true"
-      className={`mt-0.5 size-5 shrink-0 ${type === "success" ? "text-accent" : "text-danger"}`}
+      className={`mt-0.5 size-5 shrink-0 ${icon.className}`}
     >
-      {type === "success" ? (
-        <path
-          fillRule="evenodd"
-          clipRule="evenodd"
-          d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.7-9.3a1 1 0 00-1.4-1.4L9 10.6 7.7 9.3a1 1 0 00-1.4 1.4l2 2a1 1 0 001.4 0l4-4z"
-        />
-      ) : (
-        <path
-          fillRule="evenodd"
-          clipRule="evenodd"
-          d="M10 18a8 8 0 100-16 8 8 0 000 16zM9 6a1 1 0 112 0v5a1 1 0 11-2 0V6zm1 9.5a1.25 1.25 0 100-2.5 1.25 1.25 0 000 2.5z"
-        />
-      )}
+      <path fillRule="evenodd" clipRule="evenodd" d={icon.path} />
     </svg>
   );
 }
