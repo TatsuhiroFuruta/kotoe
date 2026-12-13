@@ -10,7 +10,10 @@ import { BestAttempts } from "@/components/attempts/best-attempts";
 import { PostHero } from "@/components/posts/post-hero";
 import { buttonClasses } from "@/components/ui/button";
 import { ApiError, apiFetch } from "@/lib/api";
-import { POST_DELETED_DURING_GENERATION_MESSAGE } from "@/lib/attempts/attempt-messages";
+import {
+  POST_DELETED_DURING_GENERATION_MESSAGE,
+  POST_DELETED_WHILE_GENERATING_MESSAGE,
+} from "@/lib/attempts/attempt-messages";
 import { mypageHref } from "@/lib/mypage/mypage-query";
 import {
   postDetailApiPath,
@@ -18,7 +21,7 @@ import {
   type PostDetailQuery,
 } from "@/lib/posts/post-detail-query";
 import { postsHref } from "@/lib/posts/posts-query";
-import { settlePublishRefetch } from "@/lib/posts/publish-refetch";
+import { settlePostDetailFetch, type PostGoneNotice } from "@/lib/posts/post-gone-notice";
 import { toRequestErrorMessage } from "@/lib/request-error-messages";
 import { toast } from "@/lib/toast/toast-store";
 import type { PostDetailResponse } from "@/types/api";
@@ -69,29 +72,37 @@ export function PostDetail({
 
   // 描写フォームの公開を受けた取り直しを待っているか（7-6c 設計書 決定 3）。描画には使わないので ref。
   const awaitingPublishRefetchRef = useRef(false);
+  // 描写フォームが生成中か（7-6c）。404 の応答を受けた時点の値で案内を決めるので ref で持つ。
+  const generatingRef = useRef(false);
 
   useEffect(() => {
     const controller = new AbortController();
     // 開始時には読むだけで消さない。開発環境（StrictMode）では effect が 2 回走り、1 回目は中断される。
     // ここで消すと中断された 1 回目が印を使い切り、2 回目の応答で案内が出ない。
-    // 消すかどうかは応答を受けてから settlePublishRefetch が決める（5xx・通信エラーでは残す）。
+    // 消すかどうかは応答を受けてから settlePostDetailFetch が決める（5xx・通信エラーでは残す）。
     const fromPublish = awaitingPublishRefetchRef.current;
 
     apiFetch<PostDetailResponse>(apiPath, { signal: controller.signal })
       .then((data) => {
-        if (settlePublishRefetch(fromPublish, { kind: "success" }).stopAwaiting) {
-          awaitingPublishRefetchRef.current = false;
-        }
+        const settled = settlePostDetailFetch(
+          { fromPublish, generating: generatingRef.current },
+          { kind: "success" },
+        );
+        if (settled.stopAwaiting) awaitingPublishRefetchRef.current = false;
         setResult({ key: requestKey, outcome: { kind: "success", data } });
         setLastSuccess({ postId, data });
       })
       .catch((error: unknown) => {
         // 自分で中断した（クエリが変わった／アンマウントした）ものは失敗ではない。
         if (controller.signal.aborted) return;
-        const settled = settlePublishRefetch(fromPublish, { kind: "failure", error });
+        const settled = settlePostDetailFetch(
+          { fromPublish, generating: generatingRef.current },
+          { kind: "failure", error },
+        );
         if (settled.stopAwaiting) awaitingPublishRefetchRef.current = false;
-        // 生成中にお題が消された。挑戦は公開済みだが、この画面には出せないので見られる場所を案内する。
-        if (settled.showNotice) toast.info(POST_DELETED_DURING_GENERATION_MESSAGE);
+        // 生成した（している）人に、画像の見られる場所を案内する。この画面にはもう出せない。
+        const noticeMessage = noticeMessageOf(settled.notice);
+        if (noticeMessage !== null) toast.info(noticeMessage);
         // 404 は削除済み・存在しないお題。待っても変わらないので再試行を出さない。
         const notFound = error instanceof ApiError && error.status === 404;
         const outcome: Outcome = notFound
@@ -160,12 +171,27 @@ export function PostDetail({
       <AttemptComposer
         postId={postId}
         onPublished={refetchAfterPublish}
+        onGeneratingChange={(value) => {
+          generatingRef.current = value;
+        }}
         resumeDraftId={draftId}
         onResumeEnd={endResume}
       />
       <AttemptList postId={postId} query={query} state={listState} onRetry={retry} />
     </div>
   );
+}
+
+/** 案内の種類ごとの文言。画像がもうある（published）か、まだ生成中（generating）かで言い分ける。 */
+function noticeMessageOf(notice: PostGoneNotice): string | null {
+  switch (notice) {
+    case "published":
+      return POST_DELETED_DURING_GENERATION_MESSAGE;
+    case "generating":
+      return POST_DELETED_WHILE_GENERATING_MESSAGE;
+    case null:
+      return null;
+  }
 }
 
 function PostDetailSkeleton() {
