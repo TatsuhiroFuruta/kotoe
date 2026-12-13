@@ -18,6 +18,7 @@ import {
   type PostDetailQuery,
 } from "@/lib/posts/post-detail-query";
 import { postsHref } from "@/lib/posts/posts-query";
+import { settlePublishRefetch } from "@/lib/posts/publish-refetch";
 import { toRequestErrorMessage } from "@/lib/request-error-messages";
 import { toast } from "@/lib/toast/toast-store";
 import type { PostDetailResponse } from "@/types/api";
@@ -72,23 +73,27 @@ export function PostDetail({
   useEffect(() => {
     const controller = new AbortController();
     // 開始時には読むだけで消さない。開発環境（StrictMode）では effect が 2 回走り、1 回目は中断される。
-    // ここで消すと中断された 1 回目が印を使い切り、2 回目の応答で案内が出ない。消すのは応答を受けたとき。
+    // ここで消すと中断された 1 回目が印を使い切り、2 回目の応答で案内が出ない。
+    // 消すかどうかは応答を受けてから settlePublishRefetch が決める（5xx・通信エラーでは残す）。
     const fromPublish = awaitingPublishRefetchRef.current;
 
     apiFetch<PostDetailResponse>(apiPath, { signal: controller.signal })
       .then((data) => {
-        awaitingPublishRefetchRef.current = false;
+        if (settlePublishRefetch(fromPublish, { kind: "success" }).stopAwaiting) {
+          awaitingPublishRefetchRef.current = false;
+        }
         setResult({ key: requestKey, outcome: { kind: "success", data } });
         setLastSuccess({ postId, data });
       })
       .catch((error: unknown) => {
         // 自分で中断した（クエリが変わった／アンマウントした）ものは失敗ではない。
         if (controller.signal.aborted) return;
-        awaitingPublishRefetchRef.current = false;
+        const settled = settlePublishRefetch(fromPublish, { kind: "failure", error });
+        if (settled.stopAwaiting) awaitingPublishRefetchRef.current = false;
+        // 生成中にお題が消された。挑戦は公開済みだが、この画面には出せないので見られる場所を案内する。
+        if (settled.showNotice) toast.info(POST_DELETED_DURING_GENERATION_MESSAGE);
         // 404 は削除済み・存在しないお題。待っても変わらないので再試行を出さない。
         const notFound = error instanceof ApiError && error.status === 404;
-        // 生成中にお題が消された。挑戦は公開済みだが、この画面には出せないので見られる場所を案内する。
-        if (notFound && fromPublish) toast.info(POST_DELETED_DURING_GENERATION_MESSAGE);
         const outcome: Outcome = notFound
           ? { kind: "not_found" }
           : { kind: "error", message: toRequestErrorMessage(error) };
