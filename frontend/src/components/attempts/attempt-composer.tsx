@@ -12,6 +12,7 @@ import { ApiError, apiFetch } from "@/lib/api";
 import {
   apiErrorCode,
   DESCRIPTION_MAX_LENGTH,
+  DESCRIPTION_MAX_LINES,
   descriptionFieldError,
   DRAFT_GONE_MESSAGE,
   DRAFT_LOADING_PLACEHOLDER,
@@ -24,6 +25,7 @@ import {
   generationErrorMessage,
   POST_GONE_MESSAGE,
 } from "@/lib/attempts/attempt-messages";
+import { countDescriptionLines } from "@/lib/attempts/description-lines";
 import {
   draftResumeAction,
   draftResumeFromError,
@@ -221,6 +223,7 @@ export function AttemptComposer({
   const generating =
     phase.kind === "polling" || (phase.kind === "stalled" && phase.reason === "timed_out");
   const overLimit = text.length > DESCRIPTION_MAX_LENGTH;
+  const lineCount = countDescriptionLines(text);
   const panelState = panelStateOf(phase);
 
   function clearMessages() {
@@ -513,12 +516,22 @@ export function AttemptComposer({
             （1 文字ごとに読み上げられる）。text.length は UTF-16 の単位なので、絵文字などで
             サーバーより多く数えることがあるが、多めの側のずれなので「超えていない」表示で
             422 になることは無い。
+
+            行数は超えたときだけ出す（4-6）。改行で数えるので、長い行が折り返していると
+            見た目の行数と合わず、常に出すと戸惑わせる。
           */}
-          <p
-            id={counterId}
-            className={`shrink-0 tabular-nums ${overLimit ? "text-danger" : "text-ink-muted"}`}
-          >
-            {text.length} / {DESCRIPTION_MAX_LENGTH}
+          <p id={counterId} className="shrink-0 tabular-nums text-ink-muted">
+            {lineCount > DESCRIPTION_MAX_LINES && (
+              <>
+                <span className="text-danger">
+                  {lineCount} / {DESCRIPTION_MAX_LINES} 行
+                </span>
+                {" ・ "}
+              </>
+            )}
+            <span className={overLimit ? "text-danger" : undefined}>
+              {text.length} / {DESCRIPTION_MAX_LENGTH}
+            </span>
           </p>
         </div>
       </div>
