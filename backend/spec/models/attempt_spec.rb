@@ -24,6 +24,43 @@ RSpec.describe Attempt, type: :model do
     expect(attempt.errors.details[:description].pluck(:error)).to include(:too_long)
   end
 
+  describe "描写文の行数" do
+    def error_codes(description)
+      build(:attempt, description: description).tap(&:valid?).errors.details[:description].pluck(:error)
+    end
+
+    it "50 行ちょうどは通り、51 行は too_many_lines で落ちる" do
+      expect(error_codes(([ "あ" ] * 50).join("\n"))).to eq([])
+      expect(error_codes(([ "あ" ] * 51).join("\n"))).to eq([ :too_many_lines ])
+    end
+
+    it "\\r\\n は 1 つの改行と数える" do
+      expect(error_codes(([ "あ" ] * 50).join("\r\n"))).to eq([])
+      expect(error_codes(([ "あ" ] * 51).join("\r\n"))).to eq([ :too_many_lines ])
+    end
+
+    it "末尾の改行は 1 つだけ無視する" do
+      fifty = ([ "あ" ] * 50).join("\n")
+      expect(error_codes("#{fifty}\n")).to eq([])
+      expect(error_codes("#{fifty}\r\n")).to eq([])
+      expect(error_codes("#{fifty}\n\n")).to eq([ :too_many_lines ])
+    end
+
+    it "\\n 以外の改行文字も数える" do
+      [ "\r", "\v", "\f", "\u0085", "\u2028", "\u2029" ].each do |newline|
+        expect(error_codes(([ "あ" ] * 51).join(newline))).to eq([ :too_many_lines ]), newline.inspect
+      end
+    end
+
+    it "文字数も超えていれば too_long、too_many_lines の順に両方返す" do
+      expect(error_codes(([ "あ" * 30 ] * 51).join("\n"))).to eq([ :too_long, :too_many_lines ])
+    end
+
+    it "nil は blank だけになる" do
+      expect(error_codes(nil)).to eq([ :blank ])
+    end
+  end
+
   it "generated_at は既定で nil" do
     expect(create(:attempt).generated_at).to be_nil
   end

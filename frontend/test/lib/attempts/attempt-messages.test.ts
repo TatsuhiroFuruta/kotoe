@@ -144,6 +144,7 @@ describe("descriptionFieldError", () => {
   it.each([
     ["blank", "描写を入力してください"],
     ["too_long", "1000 文字以内"],
+    ["too_many_lines", "描写は 50 行以内で入力してください（改行で数えます）"],
   ])("%s を翻訳する", (code, fragment) => {
     expect(descriptionFieldError(new ApiError(422, { errors: { description: [code] } }))).toContain(
       fragment,

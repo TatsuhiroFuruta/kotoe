@@ -13,6 +13,12 @@ import type { FailureReason } from "@/types/api";
  */
 export const DESCRIPTION_MAX_LENGTH = 1_000;
 
+/**
+ * 描写文の行数の上限。backend の Attempt::MAX_DESCRIPTION_LINES と揃える。
+ * DESCRIPTION_MAX_LENGTH と同じく、用途は表示だけ。
+ */
+export const DESCRIPTION_MAX_LINES = 50;
+
 export const DRAFT_SAVED_MESSAGE = "下書きを保存しました";
 /**
  * 保存（PATCH）の 404。下書きの削除だけでなく、お題の削除でも返る（4-4）。
@@ -88,6 +94,8 @@ const FAILURE_MESSAGES: Record<FailureReason, string> = {
 const DESCRIPTION_MESSAGES: Record<string, string> = {
   blank: "描写を入力してください",
   too_long: `描写は ${DESCRIPTION_MAX_LENGTH} 文字以内で入力してください`,
+  // 画面で折り返した行数と取り違えないよう、数え方を添える。
+  too_many_lines: `描写は ${DESCRIPTION_MAX_LINES} 行以内で入力してください（改行で数えます）`,
 };
 
 const HOUR_MS = 60 * 60 * 1000;

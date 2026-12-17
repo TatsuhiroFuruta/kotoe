@@ -108,7 +108,10 @@ README の機能・データモデルから導いた、**画面一覧 → Next.j
     タイトルと元画像を伏せる（マイページの `post` サマリと同じ形）。削除済みでなければ今までのキーに `"discarded": false` が付く。
     いいね（`POST/DELETE /api/attempts/:id/like`）は、お題が削除済みなら 404 のまま。
 - `DELETE` は論理削除で、`generated_at` を消さない（**回数は戻らない**）。生成中でも削除できる。
-- 描写（`description`）は **1〜1,000 文字**。超過は 422 `{ "errors": { "description": ["too_long"] } }`。
+- 描写（`description`）は **1〜1,000 文字、50 行まで**。超過は 422 `{ "errors": { "description": ["too_long"] } }` /
+  `["too_many_lines"]`。両方超えていれば、この順に両方返す。
+  - 行数は、末尾の改行を 1 つだけ除いた「改行の数 + 1」（`\r\n` は 1 つ）。画面での折り返しは数えない。
+  - 行数は描写が変わるときだけ検証する。上限より前に書かれた 51 行以上の下書きも、そのまま生成できる（issue 4-6）。
 
 > 補足：「保存」ボタン＝`POST /attempts`（draft 作成）または `PATCH`（更新）。「画像を生成」ボタン＝`POST /attempts/:id/generate`。生成を一発で行いたい場合は、内部で「draft 作成 → generate」を続けて呼ぶ。
 
