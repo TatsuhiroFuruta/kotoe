@@ -67,7 +67,7 @@
     end
 
     it "\\n 以外の改行文字も数える" do
-      [ "\r", "\v", "\f", "\u0085", " ", " " ].each do |newline|
+      [ "\r", "\v", "\f", "\u0085", "\u2028", "\u2029" ].each do |newline|
         expect(error_codes(([ "あ" ] * 51).join(newline))).to eq([ :too_many_lines ]), newline.inspect
       end
     end
@@ -156,7 +156,7 @@ describe("countDescriptionLines", () => {
     expect(countDescriptionLines(text)).toBe(expected);
   });
 
-  it.each(["\r", "\v", "\f", "\u0085", " ", " "])("%j も改行と数える", (newline) => {
+  it.each(["\r", "\v", "\f", "\u0085", "\u2028", "\u2029"])("%j も改行と数える", (newline) => {
     expect(countDescriptionLines(lines(51, newline))).toBe(51);
   });
 });
@@ -171,7 +171,7 @@ Expected: `description-lines` は import できず FAIL、`too_many_lines` は�
 
 - [ ] **Step 3: 関数と文言を実装する**
 
-  - `countDescriptionLines`：末尾の `\r\n`・`\n`・`\r` を 1 つ除き（Ruby の `chomp` と同じ）、`/\r\n|[\n\v\f\r\u0085  ]/` で分けた数を返す。サーバーの `Attempt#description_within_max_lines` と揃えることをコメントに書く
+  - `countDescriptionLines`：末尾の `\r\n`・`\n`・`\r` を 1 つ除き（Ruby の `chomp` と同じ）、`/\r\n|[\n\v\f\r\u0085\u2028\u2029]/` で分けた数を返す。サーバーの `Attempt#description_within_max_lines` と揃えることをコメントに書く
   - `DESCRIPTION_MAX_LINES = 50`（用途は表示だけ、と `DESCRIPTION_MAX_LENGTH` と同じ注記）と、辞書の `too_many_lines`（数字は定数から埋める）
 
 Run: Step 2 と同じ。Expected: 全件 PASS

@@ -47,7 +47,7 @@ RSpec.describe Attempt, type: :model do
     end
 
     it "\\n 以外の改行文字も数える" do
-      [ "\r", "\v", "\f", "\u0085", " ", " " ].each do |newline|
+      [ "\r", "\v", "\f", "\u0085", "\u2028", "\u2029" ].each do |newline|
         expect(error_codes(([ "あ" ] * 51).join(newline))).to eq([ :too_many_lines ]), newline.inspect
       end
     end
