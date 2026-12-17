@@ -12,6 +12,17 @@ RSpec.describe GenerateImageJob do
       expect(attempt.generated_image_public_id).to eq("kotoe/test/generated/stubbed")
     end
 
+    # 行数の上限（4-6）より前に書かれた挑戦。公開も失敗の記録も描写を変えない update! なので、
+    # 行数の検証が走ると例外になる。
+    it "51 行以上の既存の挑戦でも公開できる" do
+      attempt = build(:attempt, :generating, description: ([ "あ" ] * 51).join("\n"))
+      attempt.save!(validate: false)
+
+      described_class.perform_now(attempt.id)
+
+      expect(attempt.reload.status).to eq("published")
+    end
+
     # 4-3 で本物の生成APIに差し替えたとき、お題画像のフォルダに書き込んでいないことを
     # ここで担保しておく。
     it "生成画像のフォルダ（kind: :generated）に上げる" do
@@ -119,6 +130,19 @@ RSpec.describe GenerateImageJob do
       described_class.perform_now(attempt.id)
 
       expect(attempt.reload.status).to eq("failed")
+    end
+
+    it "51 行以上の既存の挑戦でも失敗を記録できる" do
+      stub_const("#{described_class}::UPLOAD_RETRY_WAIT", 0)
+      attempt = build(:attempt, :generating, description: ([ "あ" ] * 51).join("\n"))
+      attempt.save!(validate: false)
+      allow(Images::Uploader).to receive(:call).and_raise(Images::Uploader::UploadError)
+
+      described_class.perform_now(attempt.id)
+
+      attempt.reload
+      expect(attempt.status).to eq("failed")
+      expect(attempt.failure_reason).to eq("upload_failed")
     end
 
     # Images::Uploader は StandardError をすべて UploadError に包む（秘密情報を漏らさない

@@ -68,6 +68,15 @@ RSpec.describe "挑戦 API", type: :request do
       expect(response.parsed_body).to eq("errors" => { "description" => [ "too_long" ] })
     end
 
+    it "描写が 50 行を超えると 422 と too_many_lines" do
+      post "/api/posts/#{post_record.id}/attempts",
+        params: { attempt: { description: ([ "あ" ] * 51).join("\n") } },
+        headers: auth_headers(token), as: :json
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.parsed_body).to eq("errors" => { "description" => [ "too_many_lines" ] })
+    end
+
     # params[:attempt] の型はクライアントが決められる。スカラーを送られても
     # 500 にせず通常の 422 として扱う。
     it "attempt がスカラーでも 500 にならない" do
@@ -182,6 +191,29 @@ RSpec.describe "挑戦 API", type: :request do
       expect(attempt.reload.description).to eq("before")
     end
 
+    it "50 行を超えると 422 と too_many_lines。元の描写は残る" do
+      patch "/api/attempts/#{attempt.id}",
+        params: { attempt: { description: ([ "あ" ] * 51).join("\n") } },
+        headers: auth_headers(token), as: :json
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.parsed_body).to eq("errors" => { "description" => [ "too_many_lines" ] })
+      expect(attempt.reload.description).to eq("before")
+    end
+
+    # 行数の上限（4-6）より前に書かれた下書き。
+    it "51 行以上の既存の下書きは、描写を変えなければ保存できる" do
+      description = ([ "あ" ] * 51).join("\n")
+      legacy = build(:attempt, user: user, post: post_record, description: description)
+      legacy.save!(validate: false)
+
+      patch "/api/attempts/#{legacy.id}",
+        params: { attempt: { description: description } },
+        headers: auth_headers(token), as: :json
+
+      expect(response).to have_http_status(:ok)
+    end
+
     it "未認証は 401" do
       patch "/api/attempts/#{attempt.id}",
         params: { attempt: { description: "after" } }, as: :json
@@ -201,6 +233,19 @@ RSpec.describe "挑戦 API", type: :request do
       expect(response).to have_http_status(:accepted)
       expect(response.parsed_body["attempt"]["status"]).to eq("generating")
       expect(attempt.reload.generated_at).to be_present
+    end
+
+    # 生成の開始は描写を変えない update! なので、行数の検証が走ると例外になる。
+    it "51 行以上の既存の下書きでも起動できる" do
+      legacy = build(:attempt, user: user, post: post_record, description: ([ "あ" ] * 51).join("\n"))
+      legacy.save!(validate: false)
+
+      expect {
+        post "/api/attempts/#{legacy.id}/generate", headers: auth_headers(token), as: :json
+      }.to have_enqueued_job(GenerateImageJob).with(legacy.id)
+
+      expect(response).to have_http_status(:accepted)
+      expect(legacy.reload).to be_generating
     end
 
     it "他人の挑戦は 404" do

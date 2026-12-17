@@ -13,6 +13,10 @@ class Attempt < ApplicationRecord
   # 後から緩めるのは安全（既存データが違反にならない）が、きつくするのは危険。
   MAX_DESCRIPTION_LENGTH = 1_000
 
+  # 比較ビューは描写文を全文表示するので、改行を並べると縦に極端に長くなる。
+  # 50 行なら、スマホ幅で改行なしの 1,000 文字とほぼ同じ高さ（約 1,200px）に収まる。
+  MAX_DESCRIPTION_LINES = 50
+
   # 表彰台（ベスト再現）の枠数。デザイン上の「1位を中央に大きく」は3枠が前提。
   BEST_LIMIT = 3
 
@@ -28,6 +32,9 @@ class Attempt < ApplicationRecord
   ].freeze
 
   validates :description, presence: true, length: { maximum: MAX_DESCRIPTION_LENGTH }
+  # 描写が変わるときだけ効かせる。生成の開始・公開・失敗の記録は描写を変えない update! なので、
+  # 常に検証すると、この上限より前に書かれた 51 行以上の挑戦で例外になり生成が止まる。
+  validate :description_within_max_lines, if: :will_save_change_to_description?
   validates :status, presence: true
   validates :failure_reason, inclusion: { in: FAILURE_REASONS }, allow_nil: true
 
@@ -77,5 +84,15 @@ class Attempt < ApplicationRecord
 
   def self.likes_count_sql
     Like.where("likes.attempt_id = attempts.id").select("COUNT(*)").to_sql
+  end
+
+  private
+
+  # 行数は「改行の数 + 1」。\R は \r\n を 1 つと数える。末尾の改行を 1 つだけ除く（chomp）のは、
+  # 表示の高さが増えず、50 行目で Enter を押しただけのエラーを防ぐため。
+  # フロントの countDescriptionLines（lib/attempts/description-lines.ts）と数え方を揃える。
+  def description_within_max_lines
+    lines = description.to_s.chomp.scan(/\R/).size + 1
+    errors.add(:description, :too_many_lines) if lines > MAX_DESCRIPTION_LINES
   end
 end
