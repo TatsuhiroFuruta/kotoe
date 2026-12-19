@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { connection } from "next/server";
 
 import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteHeader } from "@/components/layout/site-header";
@@ -28,11 +29,16 @@ export const metadata: Metadata = {
   description: "画像を言葉だけで描写し、その言葉から AI が再現した画像の再現度を競う Web アプリ",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  // 全ページを動的レンダリングにする（issue 8-5）。CSP の nonce はリクエストごとに変わる
+  // （src/proxy.ts）ので、ビルド時に作り置いたページには入らない。nonce の無い Next.js 自身の
+  // スクリプトは遮断モードで止まるため、ルートのここで 1 回待って全ページに効かせる。
+  await connection();
+
   return (
     <html
       lang="ja"
