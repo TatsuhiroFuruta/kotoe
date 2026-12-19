@@ -1,6 +1,7 @@
-import { expect, test, type Locator } from "@playwright/test";
+import type { Locator } from "@playwright/test";
 
 import { accountNav, loginViaUi } from "../support/auth";
+import { attachCspCollector, expect, flushCspReports, test } from "../support/csp";
 import { APP_BASE_URL } from "../support/env";
 import { createPost, createUser, POST_IMAGE_PATH, uniqueSuffix } from "../support/factories";
 
@@ -66,6 +67,7 @@ test("お題を見て描写し、生成して公開され、別のユーザー�
   page,
   request,
   browser,
+  cspViolations,
 }) => {
   // 既定のテストタイムアウト（30 秒）では、生成の待ちと画像の読み込みの待ちに届く前に打ち切られる。
   // 待ちの合計（生成・比較ビューの画像 2 枚）から決める。設定全体ではなく、このテストだけ延ばす。
@@ -117,7 +119,8 @@ test("お題を見て描写し、生成して公開され、別のユーザー�
   for (const img of [original, generated]) await expectImageLoaded(img);
 
   // 別のユーザー（出題者）として、同じ挑戦にいいねする。自分の挑戦には押せない（422）ため。
-  const context = await browser.newContext();
+  // 違反の検査は fixture の page だけに効くので、このコンテキストにも collector を付ける（8-5）。
+  const context = await attachCspCollector(await browser.newContext(), cspViolations);
   try {
     const ownerPage = await context.newPage();
     await loginViaUi(ownerPage, owner);
@@ -128,6 +131,7 @@ test("お題を見て描写し、生成して公開され、別のユーザー�
     await like.click();
     await expect(like).toHaveAttribute("aria-pressed", "true");
     await expect(ownerPage.getByText("いいね 1", { exact: true })).toBeVisible();
+    await flushCspReports(context);
   } finally {
     await context.close();
   }
