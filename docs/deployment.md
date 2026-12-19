@@ -129,7 +129,8 @@ enqueue 時しか見ないと、止めたのに残っていたぶんが走り切
 - Report-Only から遮断への切り替え（初回の手順）：
   1. Vercel のプロジェクト設定でツールバーをオフにする
   2. Production と Preview に `CSP_REPORT_ONLY=1` を入れる（**PR のマージ前**。忘れると本番がいきなり遮断で始まる）
-  3. マージ → 本番が Report-Only で動く。主要画面を回り、DevTools のコンソールで数日観測する
+  3. マージ → 本番が Report-Only で動く。主要画面を回り、DevTools のコンソールで数日観測する。
+     `upgrade-insecure-requests` が「report-only policy では無視される」という警告が毎回出るが、これは違反ではない
   4. 違反が無ければ `CSP_REPORT_ONLY` を消し、本番を再デプロイ（Deployments の最新から Redeploy）→ 遮断。主要画面をもう一度回る
   5. #100 を手動でクローズし、backlog に完了印
 - 遮断の後に何かが止まったら：`CSP_REPORT_ONLY=1` を入れ直して再デプロイすれば、コードを戻さずに Report-Only へ戻れる。

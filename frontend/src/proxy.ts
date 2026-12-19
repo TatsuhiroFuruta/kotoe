@@ -18,9 +18,9 @@ export function proxy(request: NextRequest) {
     isDev: process.env.NODE_ENV === "development",
   });
 
-  // Next.js は描画のときに「リクエストの」CSP ヘッダから nonce を読み、自分のスクリプトに付ける。
-  // Report-Only のときもこちらは遮断の名前で渡す（ブラウザには送られない内部のヘッダ）。
-  // 名前を揃えて切り替えると、Report-Only の間に nonce が付かず、観測が当てにならなくなる。
+  // Next.js は描画のときに「リクエストの」CSP ヘッダから nonce を読み、自分のスクリプトに付ける
+  // （16.2.10 の app-render.js は content-security-policy を先に、無ければ -report-only を読む）。
+  // ブラウザには送られない内部のヘッダなので、モードに関わらず先に読まれる遮断の名前で渡す。
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set("x-nonce", nonce);
   requestHeaders.set(CSP_HEADER, policy);
