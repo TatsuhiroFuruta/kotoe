@@ -30,8 +30,9 @@ CSP で「Kotoe が nonce を付けたスクリプト以外は実行しない」
 - App Router は RSC のデータをインラインの `<script>`（`self.__next_f.push(...)`）で埋め込む。nonce を使わないなら
   `script-src` に `'unsafe-inline'` が要る。実験的な SRI（`experimental.sri`）は外部ファイルにハッシュを付けるだけで、
   このインラインスクリプトは対象外という理解（実測はしていない）。
-- 今のページ：`/`・`/login`・`/signup`・`/mypage`・`/posts/new` は `"use client"` の静的ページ（コードからの判断で、
-  ビルド出力は見ていない）。`/posts`・`/posts/[id]`・`/attempts/[id]` は `searchParams`／`params` を読むので動的のはず。
+- 今のページ：`/`・`/signup`・`/posts/new` が静的（`params`／`searchParams` を読まない）。`/login`・`/mypage`・`/posts`・
+  `/posts/[id]`・`/attempts/[id]` は `searchParams`／`params` を読むので元から動的（2026-12-19、実装中に訂正。
+  当初は `/login`・`/mypage` も静的と書いていた）。8-5 の後は本番ビルドで全ルートが `ƒ` になることを確かめた。
   データはすべてブラウザから Rails API（`NEXT_PUBLIC_API_BASE_URL`）に取りに行く。
 - 読み込み先：
   - スクリプト・CSS：自分のオリジンだけ。`next/script` は使っていない。インラインの `style={}` も無い。
