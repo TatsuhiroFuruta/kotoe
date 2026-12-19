@@ -39,3 +39,11 @@ test("nonce は読み込みのたびに変わる", async ({ page }) => {
   const b = nonceOf(second!.headers()["content-security-policy"]);
   expect(a).not.toBe(b);
 });
+
+// ブラウザの文書の先読み（<link rel=prefetch> など。古い Chrome は Purpose: prefetch を付け、
+// 結果を数分取っておいて後の表示に使うことがある）も、CSP の付いた HTML を受け取ること。
+// 除外してよいのは next/link の先読み（next-router-prefetch、中身は HTML ではなく RSC のデータ）だけ。
+test("Purpose: prefetch 付きの文書の取得にも CSP が付く", async ({ request }) => {
+  const response = await request.get("/signup", { headers: { Purpose: "prefetch" } });
+  expect(response.headers()["content-security-policy"]).toContain("'nonce-");
+});

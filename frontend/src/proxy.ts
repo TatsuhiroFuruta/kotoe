@@ -35,11 +35,10 @@ export const config = {
     {
       // 静的ファイル・画像最適化・favicon にはヘッダが要らない。api は Route Handler 用（今は無い）。
       source: "/((?!api|_next/static|_next/image|favicon.ico).*)",
-      // next/link の先読みは除く（同梱ドキュメントの推奨）。
-      missing: [
-        { type: "header", key: "next-router-prefetch" },
-        { type: "header", key: "purpose", value: "prefetch" },
-      ],
+      // next/link の先読みは除く。中身は RSC のデータで、HTML として表示されることは無い。
+      // 同梱ドキュメントの例は purpose: prefetch も除くが、それはブラウザの文書の先読みで、
+      // 取っておかれた HTML が後で表示されうるので除かない（CSP 無しの HTML を返さない）。
+      missing: [{ type: "header", key: "next-router-prefetch" }],
     },
   ],
 };

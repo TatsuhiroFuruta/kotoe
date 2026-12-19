@@ -105,8 +105,9 @@ A の代償の見積もり：Active CPU が先に尽きる。68ms/回なら 14,4
 4. **全ページを動的レンダリングにする**。静的に作り置いたページには nonce が入らず、遮断モードで Next.js 自身の
    スクリプトが止まる（罠 3）。ルートの `layout.tsx` で `headers()` か `connection()` を呼ぶなど、1 箇所で全ページに効く形にする。
    **完了の確認として `next build` の出力で全ルートが `ƒ (Dynamic)` になっていることを見る。**
-5. **`proxy` の matcher** は同梱ドキュメントの例どおり、`_next/static`・`_next/image`・`favicon.ico` と、
-   `next-router-prefetch` / `purpose: prefetch` ヘッダ付きの先読みを除く。Kotoe に `/api` の Route Handler は無いが、
+5. **`proxy` の matcher** は同梱ドキュメントの例をもとに、`_next/static`・`_next/image`・`favicon.ico` と、
+   `next-router-prefetch` ヘッダ付きの先読み（中身は RSC のデータ）を除く。例にある `purpose: prefetch` は**除かない**
+   （ブラウザの文書の先読みで、取っておかれた CSP 無しの HTML が後で表示されうるため。2026-12-19 の `/code-review high` の指摘）。Kotoe に `/api` の Route Handler は無いが、
    例の `api` の除外も残す（将来足したときに CSP の対象外になるのはヘッダ不要なため問題ない）。
 6. **段階と切り替え（2026-12-19 ユーザーの判断：環境変数で切り替える）**：
    - `proxy` が実行時に `process.env.CSP_REPORT_ONLY` を読み、`"1"` のときだけヘッダ名を
