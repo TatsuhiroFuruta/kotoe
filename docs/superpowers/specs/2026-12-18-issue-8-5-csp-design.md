@@ -92,7 +92,9 @@ A の代償の見積もり：Active CPU が先に尽きる。68ms/回なら 14,4
 
    - **`connect-src` を必ず書く**（backlog の罠 1）。書かないと `default-src 'self'` に落ち、Rails API への fetch が
      全部止まってアプリが動かなくなる。API のオリジンは `new URL(NEXT_PUBLIC_API_BASE_URL).origin` で作る
-     （パスが付いていても落とす）。未設定なら足さない（本番ビルドは `assertRequiredPublicEnv` が未設定を止める）。
+     （パスが付いていても落とす）。未設定か URL として読めないときは足さない（`connect-src 'self'` だけになる）。
+     `assertRequiredPublicEnv` は API の URL を検査していない（未設定なら `api.ts` が通信のたびに例外を投げ、画面が文言と再試行を出す設計）。
+     その場合はどのみち API に届かないので、CSP の側で例外にはしない（設計者の判断）。
    - **`img-src`** に Cloudinary と `blob:`（罠 2、7-5 のプレビュー）。`data:` は同梱ドキュメントの例に合わせて残す。
    - **開発（`NODE_ENV === "development"`）だけ**、`script-src` に `'unsafe-eval'`、`style-src` は nonce の代わりに
      `'unsafe-inline'`（同梱ドキュメントの「Development Environment」の例。React の開発時のデバッグと開発オーバーレイのため）。
