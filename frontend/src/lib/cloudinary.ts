@@ -13,7 +13,8 @@
 
 // 固定する。img の src に入る値なので、public_id がどんな文字列でも
 // このオリジンの外へ出られないようにする（CLAUDE.md の XSS：href / src）。
-const ORIGIN = "https://res.cloudinary.com";
+// CSP の img-src（src/lib/security/csp.ts）もこの値を使う。
+export const CLOUDINARY_ORIGIN = "https://res.cloudinary.com";
 
 /**
  * 縦横比はリテラル型に絞り、変換文字列を呼び出し側に書かせない。
@@ -56,7 +57,7 @@ function deliveryUrl(publicId: string, transformation: string, caller: string): 
   }
   const path = segments.map(encodeURIComponent).join("/");
 
-  return `${ORIGIN}/${encodeURIComponent(cloudName)}/image/upload/${transformation}/${path}`;
+  return `${CLOUDINARY_ORIGIN}/${encodeURIComponent(cloudName)}/image/upload/${transformation}/${path}`;
 }
 
 export function cloudinaryUrl(publicId: string, { width, aspect }: CloudinaryOptions): string {

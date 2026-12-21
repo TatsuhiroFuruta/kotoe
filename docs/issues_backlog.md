@@ -1288,7 +1288,18 @@ ER図・画面・API設計をもとに、実装を**依存関係の順**にマ�
 - 目的：XSS が起きたときに、注入されたスクリプトの**実行そのものをブラウザに拒否させる**。
   入口の封鎖（`react/no-danger`、`href`/`src` の検証）は 1 箇所の見落としで破られるため、
   二重の防御として置く。
+- GitHub：#100
 - 依存：**7-5 完了後に着手する**（下記「なぜ今やらないか」参照）
+- 設計書：`docs/superpowers/specs/2026-12-18-issue-8-5-csp-design.md`
+- 決めたこと（2026-12-18〜19）：
+  - **nonce ＋ `'strict-dynamic'`**（`frontend/src/proxy.ts`、許可リストは `frontend/src/lib/security/csp.ts`）。
+    全ページが動的レンダリングになる（ルートの `layout.tsx` で `connection()`）。`'unsafe-inline'` は使わない
+  - Vercel の使用量（2026-12-18、Kotoe だけ）：関数呼び出し 503 回・Active CPU 34 秒（約 68ms/回）。Hobby の CPU 枠
+    （月 4 時間）で月 約 21 万回 ≒ 1 日 約 230 訪問（1 訪問 30 回と仮定）。**1 日 100 人を超えたら見直す**
+  - 違反の確認は **E2E**（`e2e/support/csp.ts` が全テストで違反を集め、1 件でもあれば落とす）。違反の受け口は作らない
+  - 切り替えは環境変数 **`CSP_REPORT_ONLY=1`**（観測の間だけ Vercel の Production と Preview に置く。既定は遮断で、
+    ローカル・E2E は最初から遮断）。手順は `docs/deployment.md`「CSP」
+  - Vercel のプレビューのツールバーはオフにする（nonce を持たず止められるため）
 - 前提の整理（2026-09-05 の検討）：
   - **認証方式とは独立**。`localStorage` のままでも、httpOnly cookie + BFF にしても、
     CSP の要否・内容は変わらない。`token-store.ts` / `auth-context.tsx` は 1 行も触らない。
@@ -1307,10 +1318,10 @@ ER図・画面・API設計をもとに、実装を**依存関係の順**にマ�
     `connect-src` は API のオリジンだけで足り、ブラウザから Cloudinary へ直接つなぐことは無い。
     **プレビューは `blob:` URL（`URL.createObjectURL`）なので `img-src` に `blob:` が要る**
 - タスク：
-  - [ ] `frontend/proxy.ts` を作る（Next.js 16 は `middleware` ではなく **`proxy`**。
+  - [x] `frontend/src/proxy.ts` を作る（Next.js 16 は `middleware` ではなく **`proxy`**。
         同梱ドキュメント `node_modules/next/dist/docs/01-app/02-guides/content-security-policy.md`
         に実装例あり。約 40 行）
-  - [ ] **`Content-Security-Policy-Report-Only` から始める**。違反はコンソールに出るだけで
+  - [x] **`Content-Security-Policy-Report-Only` から始める**（`CSP_REPORT_ONLY=1`）。違反はコンソールに出るだけで
         **ビルドは通る**ため、いきなり遮断すると本番で画像が出ないといった形で事故る
   - [ ] 一定期間プレビュー／本番で違反を観測 → 出なくなってから遮断モードへ
 - **踏みやすい罠（着手時に必ず確認）**：
@@ -1412,6 +1423,10 @@ ER図・画面・API設計をもとに、実装を**依存関係の順**にマ�
 ### 🔵 8-8. Google Analytics（GA4）の導入
 - GitHub：#149
 - 依存：8-7（プライバシーポリシーより先に計測を始めない）。8-5（CSP）と相互に参照
+- **8-5 からの申し送り**：CSP は `'strict-dynamic'` なので、`script-src` にホスト名を足しても無視される。GA4 のスクリプトは
+  `next/script` に `x-nonce`（`headers()` で読む）の値を渡して読み込む。`connect-src`・`img-src` には GA の送信先を
+  `frontend/src/lib/security/csp.ts` に足す（正確な一覧は着手時に Google のドキュメントで確認）。**8-5 の観測中
+  （本番が Report-Only の間）には入れない**。入れるときは `CSP_REPORT_ONLY=1` で数日様子を見てもよい
 - 目的（2026-11-08）：公開後に、**遊び方の流れのどこでやめた人が多いか**を見る。PV と訪問者数だけなら
   Vercel Web Analytics でも取れるが、Hobby プランではカスタムイベントが使えず、流れを追えないため GA4 にした。
   - Vercel Web Analytics（Hobby）の確認結果：無料。5 万イベント/月（主に PV）、超えると 3 日の猶予の後に

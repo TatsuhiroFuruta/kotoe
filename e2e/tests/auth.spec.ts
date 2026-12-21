@@ -1,6 +1,7 @@
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
 import { accountNav, loginViaUi, readToken, submitLogin, writeToken } from "../support/auth";
+import { expect, test } from "../support/csp";
 import { API_BASE_URL, APP_BASE_URL } from "../support/env";
 import { createUser, uniqueSuffix, type TestUser } from "../support/factories";
 

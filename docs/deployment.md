@@ -116,6 +116,25 @@ enqueue 時しか見ないと、止めたのに残っていたぶんが走り切
 |---|---|
 | Root Directory | `frontend` |
 | `NEXT_PUBLIC_API_BASE_URL` | Render の URL（例：`https://kotoe-api.onrender.com`） |
+| `CSP_REPORT_ONLY` | 普段は**置かない**（遮断モード）。CSP を観測する間だけ Production と Preview に `1` |
+
+#### CSP（issue 8-5）
+
+- `src/proxy.ts` がリクエストごとに nonce を作り、全ページに CSP を付ける（全ページが動的レンダリング）。
+  許可リストは `src/lib/security/csp.ts`。`connect-src` は `NEXT_PUBLIC_API_BASE_URL` のオリジンから作るので、
+  API の URL を変えたら（再デプロイすれば）CSP も追従する。
+- `CSP_REPORT_ONLY` が `1` のときだけ `Content-Security-Policy-Report-Only`（違反してもコンソールに出るだけ）。
+  それ以外の値・未設定は遮断。Vercel の環境変数は**次のデプロイから効く**。
+- プレビューの Vercel ツールバー（`vercel.live`）は nonce を持たず止められるので、プロジェクト設定でオフにしてある。
+- Report-Only から遮断への切り替え（初回の手順）：
+  1. Vercel のプロジェクト設定でツールバーをオフにする
+  2. Production と Preview に `CSP_REPORT_ONLY=1` を入れる（**PR のマージ前**。忘れると本番がいきなり遮断で始まる）
+  3. マージ → 本番が Report-Only で動く。主要画面を回り、DevTools のコンソールで数日観測する。
+     `upgrade-insecure-requests` が「report-only policy では無視される」という警告が毎回出るが、これは違反ではない
+  4. 違反が無ければ `CSP_REPORT_ONLY` を消し、本番を再デプロイ（Deployments の最新から Redeploy）→ 遮断。主要画面をもう一度回る
+  5. #100 を手動でクローズし、backlog に完了印
+- 遮断の後に何かが止まったら：`CSP_REPORT_ONLY=1` を入れ直して再デプロイすれば、コードを戻さずに Report-Only へ戻れる。
+  外部の読み込み先を足す（8-8 の GA4 など）ときも、同じ変数で数日だけ Report-Only にして様子を見られる。
 
 ## デプロイ順序
 
