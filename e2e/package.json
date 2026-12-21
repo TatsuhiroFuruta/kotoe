@@ -8,9 +8,9 @@
     "local": "scripts/run-local.sh"
   },
   "devDependencies": {
-    "@playwright/test": "^1.65.0",
+    "@playwright/test": "^1.66.1",
     "@types/node": "^24",
-    "typescript": "^7.0.2"
+    "typescript": "^7.1.2"
   },
   "private": true
 }
