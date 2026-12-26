@@ -10,7 +10,7 @@
 |---|---|---|---|
 | フロントエンド | Next.js (App Router) / TypeScript / TailwindCSS | `frontend/` | Vercel |
 | バックエンド | Ruby on Rails 8（API モード） | `backend/` | Render |
-| データベース | PostgreSQL | db コンテナ | Neon |
+| データベース | PostgreSQL | db コンテナ | Supabase |
 
 ## ローカル開発環境の起動
 
