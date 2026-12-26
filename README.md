@@ -4,13 +4,31 @@
 
 設計ドキュメントは [`docs/`](./docs) を参照。
 
+## 使用技術
+
+| 分類 | 技術 |
+|---|---|
+| フロントエンド | Next.js 16（App Router）/ React 19 / TypeScript / TailwindCSS 4 |
+| バックエンド | Ruby 3.4 / Ruby on Rails 8.1（API モード） |
+| データベース | PostgreSQL |
+| 認証 | Devise + JWT（devise-jwt） |
+| 画像ストレージ | Cloudinary |
+| 画像生成 API | OpenAI GPT Image 2 |
+| 非同期処理 | Solid Queue |
+| 検索 | ransack |
+| ページネーション | kaminari |
+| 論理削除 | discard |
+| テスト | RSpec / Playwright（E2E）/ Vitest |
+| CI | GitHub Actions |
+| 開発環境 | Docker / Docker Compose |
+
 ## 構成
 
-| | 技術 | 開発 | 本番 |
-|---|---|---|---|
-| フロントエンド | Next.js (App Router) / TypeScript / TailwindCSS | `frontend/` | Vercel |
-| バックエンド | Ruby on Rails 8（API モード） | `backend/` | Render |
-| データベース | PostgreSQL | db コンテナ | Supabase |
+| | 開発 | 本番 |
+|---|---|---|
+| フロントエンド | `frontend/` | Vercel |
+| バックエンド | `backend/` | Render |
+| データベース | db コンテナ | Supabase |
 
 ## ローカル開発環境の起動
 
