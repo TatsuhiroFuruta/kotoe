@@ -30,10 +30,10 @@
 - Create: `frontend/src/app/opengraph-image.png`、`frontend/src/app/opengraph-image.alt.txt`
 - Modify: `frontend/src/app/layout.tsx`（`metadata`）、`docs/issues_backlog.md`（8-3 に済んだ範囲を記す）
 
-- [ ] **Step 1:** 変更前の本番ビルドで `/`・`/posts`・`/posts/1` に `og:image` が無いことを確かめる。
-- [ ] **Step 2:** `node docs/assets/ogp/render.cjs` が `frontend/src/app/opengraph-image.png` を書き出す。
-- [ ] **Step 3:** 代替テキストと `openGraph: { type: "website", siteName: "Kotoe（言絵）", locale: "ja_JP" }` を足す。
-- [ ] **Step 4:** 本番ビルドで 3 ページの HTML に `og:image`（1200×630）・`og:image:alt`・ページごとの
+- [x] **Step 1:** 変更前の本番ビルドで `/`・`/posts`・`/posts/1` に `og:image` が無いことを確かめる。
+- [x] **Step 2:** `node docs/assets/ogp/render.cjs` が `frontend/src/app/opengraph-image.png` を書き出す。
+- [x] **Step 3:** 代替テキストと `openGraph: { type: "website", siteName: "Kotoe（言絵）", locale: "ja_JP" }` を足す。
+- [x] **Step 4:** 本番ビルドで 3 ページの HTML に `og:image`（1200×630）・`og:image:alt`・ページごとの
   `og:title`・`twitter:card=summary_large_image` が出て、画像が 200・`image/png` で返る。
   `VERCEL_ENV=production VERCEL_PROJECT_PRODUCTION_URL=example.com` を渡すと `https://example.com/` で始まる。
-- [ ] **Step 5:** `npm run lint`・`npx tsc --noEmit`・`npm test` が通ることを確かめてコミットする。
+- [x] **Step 5:** `npm run lint`・`npx tsc --noEmit`・`npm test` が通ることを確かめてコミットする。

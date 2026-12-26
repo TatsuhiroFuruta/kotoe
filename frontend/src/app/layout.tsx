@@ -27,6 +27,13 @@ export const metadata: Metadata = {
     template: "%s | Kotoe（言絵）",
   },
   description: "画像を言葉だけで描写し、その言葉から AI が再現した画像の再現度を競う Web アプリ",
+  // 画像は同じ階層の opengraph-image.png を Next.js が全ページに付ける（issue 8-3）。
+  // title は書かない。書くと、どのページを共有してもカードの見出しがそれになる。
+  openGraph: {
+    type: "website",
+    siteName: "Kotoe（言絵）",
+    locale: "ja_JP",
+  },
 };
 
 export default async function RootLayout({
