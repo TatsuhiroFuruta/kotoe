@@ -1,0 +1,35 @@
+<!doctype html>
+<!-- サイト共通の OGP 画像の元（issue 8-3）。書き出しは同じフォルダの render.cjs。
+     色は frontend/src/app/globals.css のトークン、コピーはトップページに揃えている。
+     右の絵も手描きのイラストで、実際の AI の出力ではない。 -->
+<html lang="ja"><meta charset="utf-8"><style>
+*{box-sizing:border-box;margin:0}
+body{width:1200px;height:630px;background:#fafaf9;color:#1c1917;font-family:"Hiragino Kaku Gothic ProN",sans-serif;padding:48px 60px 0;overflow:hidden}
+.brand{font-size:30px;font-weight:600;color:#0f766e}
+h1{font-size:59px;font-weight:600;line-height:1.2;margin-top:14px;white-space:nowrap;font-feature-settings:"palt"}
+.row{display:flex;justify-content:space-between;margin-top:36px}
+figure{width:440px}
+svg{display:block;width:440px;height:330px;border-radius:6px}
+figcaption{font-size:25px;font-weight:600;margin-top:14px;text-align:center}
+.words{width:200px;text-align:center}
+.v{height:330px;writing-mode:vertical-rl;font-size:38px;font-weight:600;line-height:1.62;color:#0f766e;display:flex;flex-direction:column;justify-content:center;text-align:left;margin:auto}
+</style><body><div class="brand">Kotoe（言絵）</div><h1>言葉だけで、その絵を伝えられますか。</h1>
+<div class="row">
+<figure><svg viewBox="0 0 440 330">
+<rect width="440" height="330" fill="#f6b26b"/><rect width="440" height="70" fill="#e98a5b"/><rect y="70" width="440" height="60" fill="#f09f60"/>
+<circle cx="292" cy="196" r="46" fill="#fff0c9"/>
+<rect y="200" width="440" height="130" fill="#1f6f78"/><path d="M246 214h92M258 232h68M272 250h40" stroke="#ffe0a3" stroke-width="6" stroke-linecap="round"/>
+<path d="M0 330V232q70-26 170 28q36 22 60 70z" fill="#3b3a4a"/>
+<path d="M76 242l10-138h36l10 138z" fill="#c8402f"/><path d="M82.500 152h43l3 34h-48.500z" fill="#fff6e6"/><rect x="80" y="96" width="48" height="9" fill="#3b3a4a"/><rect x="90" y="72" width="28" height="24" fill="#ffe9a8"/><path d="M84 72l20-20 20 20z" fill="#c8402f"/>
+<path d="M352 222h50l-9 14h-32z" fill="#fff"/><path d="M376 218v-38l22 38z" fill="#fff"/>
+</svg><figcaption>元の絵</figcaption></figure>
+<div class="words"><div class="v"><p>夕暮れの海。<br>左に赤い灯台、<br>沖に白い小舟。</p></div><figcaption>あなたの言葉</figcaption></div>
+<figure><svg viewBox="0 0 440 330">
+<rect width="440" height="330" fill="#d9789a"/><rect y="80" width="440" height="60" fill="#e7937f"/><rect y="140" width="440" height="60" fill="#f3b277"/>
+<circle cx="220" cy="150" r="34" fill="#ffe3b0"/>
+<rect y="190" width="440" height="140" fill="#3a5a8c"/><path d="M184 206h72M196 224h48M206 242h28" stroke="#ffd19a" stroke-width="6" stroke-linecap="round"/>
+<path d="M0 330V262q60-18 130 10q34 16 46 58z" fill="#6b5a4e"/>
+<path d="M58 268V120h44v148z" fill="#d13b3b"/><rect x="50" y="110" width="60" height="10" fill="#2e2b38"/><rect x="62" y="84" width="36" height="26" fill="#fff1b8"/><path d="M56 84a24 22 0 0 1 48 0z" fill="#d13b3b"/>
+<path d="M272 250h108l-18 26h-72z" fill="#fff"/><path d="M322 244v-84l-40 84zM330 244v-70l34 70z" fill="#fff"/>
+</svg><figcaption>AI が描いた絵</figcaption></figure>
+</div></body></html>
