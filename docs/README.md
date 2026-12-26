@@ -90,7 +90,7 @@
 | バックエンド | Ruby on Rails (API) | Render デプロイ |
 | データベース | PostgreSQL (Supabase) | Session pooler で接続（Pool Size 30）。issue 8-6 で Neon から移し、Render は Starter で眠らせない（下の「無料枠の制約」） |
 | 画像ストレージ | Cloudinary | モデレーションアドオンも検討 |
-| **画像生成 API** | OpenAI GPT Image / Google Imagen 4 / Flux 等 | **コア機能（要選定・下記参照）** |
+| **画像生成 API** | OpenAI GPT Image 2 | **コア機能**（選定の経緯は下記） |
 | 非同期処理 | Solid Queue | 画像生成をジョブ化（**選定理由は下記**） |
 | 検索 | ransack | |
 | ページネーション | kaminari | |
